@@ -25,14 +25,11 @@ class AppEntryViewModel extends ChangeNotifier {
   final StartupDestination firstDestination;
   Future<void>? _initialization;
   bool _dataReady = false, _animationFinished = false, _disposed = false;
-  bool _startupCompleted = false, _backgrounded = false, _reentering = false;
-  int _reentryId = 0;
+  bool _startupCompleted = false;
   String? _error, _onboardingError;
 
   bool get startupReady => _dataReady && _animationFinished;
   bool get startupCompleted => _startupCompleted;
-  bool get reentering => _reentering;
-  int get reentryId => _reentryId;
   String? get error => _error;
   String? get onboardingError => _onboardingError;
 
@@ -123,27 +120,6 @@ class AppEntryViewModel extends ChangeNotifier {
       _error = 'Your app preferences could not be saved. Please retry.';
       _notify();
     }
-  }
-
-  void backgrounded() {
-    if (_startupCompleted && !_reentering) _backgrounded = true;
-  }
-
-  void resumed() {
-    if (!_backgrounded) return;
-    _backgrounded = false;
-    if (!_startupCompleted || _reentering) return;
-    _reentering = true;
-    _reentryId++;
-    _trace('foreground splash started');
-    _notify();
-  }
-
-  void completeReentry() {
-    if (!_reentering) return;
-    _reentering = false;
-    _trace('foreground splash completed');
-    _notify();
   }
 
   void _notify() {

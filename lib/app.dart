@@ -65,7 +65,6 @@ import 'ui/core/ui/backgrounds/app_branded_background.dart';
 import 'ui/auth/view_models/auth_ui_controller.dart';
 import 'ui/auth/view_models/session_view_model.dart';
 import 'ui/onboarding/view_models/app_entry_view_model.dart';
-import 'ui/onboarding/widgets/app_entry_overlay.dart';
 import 'data/repositories/campus_repository.dart';
 import 'data/repositories/campus_location_repository.dart';
 import 'data/services/campus_location_service.dart';
@@ -548,19 +547,16 @@ class _MainAppState extends State<MainApp> {
         darkTheme: appDarkTheme,
         themeMode: widget.themeMode,
         routerConfig: _router,
-        builder: (context, child) => AppEntryOverlay(
-          model: _entry,
-          child: AppBrandedBackground(
-            child: _messaging == null
-                ? child!
-                : MessagingScope(
-                    session: _messaging,
-                    profiles: _profileRepository,
-                    child: _calling == null
-                        ? child!
-                        : CallingHost(calls: _calling, child: child!),
-                  ),
-          ),
+        builder: (context, child) => AppBrandedBackground(
+          child: _messaging == null
+              ? child!
+              : MessagingScope(
+                  session: _messaging,
+                  profiles: _profileRepository,
+                  child: _calling == null
+                      ? child!
+                      : CallingHost(calls: _calling, child: child!),
+                ),
         ),
       ),
     );

@@ -4,6 +4,8 @@ import '../themes/startup_tokens.dart';
 
 abstract final class StartupAssets {
   static const root = 'assets/onboarding';
+  static const crest = 'assets/branding/splash_logo.png';
+  static const crestInkFraction = 600 / 1152;
   static String image(String name) => '$root/images/$name.png';
 }
 

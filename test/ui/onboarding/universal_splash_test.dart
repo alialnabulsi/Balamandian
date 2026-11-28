@@ -221,7 +221,7 @@ void main() {
   );
 
   testWidgets(
-    'Genuine re-entry replays once, retains routes, and makes no /me request',
+    'Foreground return retains the live route without replaying splash or /me',
     (tester) async {
       var calls = 0;
       final h = AuthTestHarness((_) async {
@@ -241,21 +241,20 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.byType(SplashScreen), findsNothing);
-      background(tester);
-      await tester.pump();
-      foreground(tester);
-      await prepareAppSplash(tester);
-      expect(find.byType(SplashScreen), findsOneWidget);
-      final replay = tester.element(find.byType(SplashScreen));
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.element(find.byType(SplashScreen)), same(replay));
-      expect(router.routeInformationProvider.value.uri.path, '/market');
-      await tester.pumpAndSettle();
-      expect(find.byType(SplashScreen), findsNothing);
-      expect(find.text('Marketplace'), findsOneWidget);
+      final market = find.text('Marketplace');
+      final marketTitle = tester.element(market);
+      for (var i = 0; i < 2; i++) {
+        background(tester);
+        await tester.pump();
+        foreground(tester);
+        await tester.pump();
+        expect(find.byType(SplashScreen, skipOffstage: false), findsNothing);
+        expect(market.hitTestable(), findsOneWidget);
+        expect(tester.element(market), same(marketTitle));
+        expect(router.routeInformationProvider.value.uri.path, '/market');
+      }
       expect(calls, 1);
+      expect(h.store.reads, 1);
       router.go('/');
       await tester.pumpAndSettle();
       expect(tester.element(find.byType(HomeScreen)), same(home));
@@ -312,6 +311,12 @@ void main() {
       final router = GoRouter.of(tester.element(find.byType(TourScreen)));
       router.go('/welcome/assistant');
       await advanceTransition(tester);
+      final tour = tester.element(find.byType(TourScreen));
+      background(tester);
+      foreground(tester);
+      await tester.pump();
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(tester.element(find.byType(TourScreen)), same(tour));
       await tester.tap(find.text('Get started'));
       await advanceTransition(tester);
       expect(preferences.completed, isTrue);
