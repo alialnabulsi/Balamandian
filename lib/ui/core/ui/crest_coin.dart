@@ -52,9 +52,9 @@ class _CrestCoinState extends State<CrestCoin>
           boxShadow: [
             BoxShadow(color: Color(0xffd3a717), offset: Offset(0, 2)),
             BoxShadow(
-              color: Color(0x26052d5d),
-              offset: Offset(0, 12),
-              blurRadius: 30,
+              color: Color(0x1f052d5d),
+              offset: Offset(0, 6),
+              blurRadius: 16,
             ),
           ],
         ),
@@ -112,6 +112,7 @@ class _CoinFace extends StatelessWidget {
           child: Image.asset(
             StartupAssets.crest,
             fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
             excludeFromSemantics: true,
           ),
         ),

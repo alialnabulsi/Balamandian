@@ -19,9 +19,7 @@ void main() {
         final context = tester.element(find.byType(GettingStartedScreen));
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          dark
-              ? StartupTokens.navy
-              : Theme.of(context).colorScheme.primaryContainer,
+          dark ? StartupTokens.navy : Theme.of(context).colorScheme.surface,
         );
         expect(find.byType(AppIconButton), findsNothing);
         expect(

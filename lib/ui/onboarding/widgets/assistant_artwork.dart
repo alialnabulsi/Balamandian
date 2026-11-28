@@ -9,19 +9,13 @@ class AssistantArtwork extends StatelessWidget {
   final bool compact, tiny;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AssistantPreview(compact: compact),
-        SizedBox(height: compact ? 12 : 16),
-        AnimatedToolCards(
-          width: constraints.maxWidth,
-          compact: true,
-          tiny: tiny,
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: compact ? 10 : 12,
+    children: [
+      AssistantPreview(compact: compact),
+      AnimatedToolCards(compact: compact, tiny: tiny),
+    ],
   );
 }

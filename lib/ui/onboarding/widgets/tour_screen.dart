@@ -148,13 +148,27 @@ class TourScreen extends StatelessWidget {
                                       : () => nav.navigate(
                                           StartupDestination.gettingStarted,
                                         ),
+                                  style: index == 2
+                                      ? TextButton.styleFrom(
+                                          foregroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              StartupTokens.radius,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
                                   child: Text(
                                     'Skip',
                                     style: StartupTokens.text(
                                       14,
                                       20,
                                       weight: FontWeight.w600,
-                                      color: StartupPalette.of(context).muted,
+                                      color: index == 2
+                                          ? null
+                                          : StartupPalette.of(context).muted,
                                     ),
                                   ),
                                 ),
@@ -240,6 +254,7 @@ class TourScreen extends StatelessWidget {
                                       ? 'Get started'
                                       : 'Continue',
                                   onPressed: nav.busy ? null : next,
+                                  radius: index == 2 ? 8 : StartupTokens.radius,
                                   background: index == 0
                                       ? StartupTokens.yellow
                                       : index == 1
