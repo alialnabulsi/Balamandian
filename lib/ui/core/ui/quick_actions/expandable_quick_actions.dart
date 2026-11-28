@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../themes/shell_tokens.dart';
 import 'app_quick_action.dart';
+import 'quick_actions_panel.dart';
 
 @immutable
 class QuickAction {
@@ -27,12 +28,14 @@ class ExpandableQuickActions extends StatefulWidget {
     this.navigationId,
     this.tooltip = 'Open quick actions',
     this.icon = Icons.auto_awesome_outlined,
+    this.usePanel = false,
   }) : assert(actions.length == 3);
 
   final List<QuickAction> actions;
   final Object? navigationId;
   final String tooltip;
   final IconData icon;
+  final bool usePanel;
 
   @override
   State<ExpandableQuickActions> createState() => _ExpandableQuickActionsState();
@@ -65,13 +68,27 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .12),
       transitionDuration: reduced ? Duration.zero : ShellTokens.menuDuration,
       traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-      pageBuilder: (context, animation, secondary) => _QuickActionsFan(
-        actions: widget.actions,
-        insets: insets,
-        animation: animation,
-        onClose: () => navigator.pop(),
-        onSelect: (action) => navigator.pop(action),
-      ),
+      pageBuilder: (context, animation, secondary) => widget.usePanel
+          ? QuickActionsPanel(
+              insets: insets,
+              animation: animation,
+              onClose: () => navigator.pop(),
+              children: [
+                for (final action in widget.actions)
+                  ListTile(
+                    leading: Icon(action.icon),
+                    title: Text(action.label),
+                    onTap: () => navigator.pop(action),
+                  ),
+              ],
+            )
+          : _QuickActionsFan(
+              actions: widget.actions,
+              insets: insets,
+              animation: animation,
+              onClose: () => navigator.pop(),
+              onSelect: (action) => navigator.pop(action),
+            ),
       // Each fan action animates independently rather than fading the whole page.
       transitionBuilder: (context, animation, secondary, child) => child,
     );

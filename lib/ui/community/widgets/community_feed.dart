@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
-import '../../core/ui/backgrounds/app_branded_background.dart';
+import '../../core/themes/shell_tokens.dart';
 import '../../core/ui/feedback/content_state.dart';
 import '../../core/ui/loading/skeleton.dart';
 import '../../profile/view_models/current_identity_view_model.dart';
@@ -64,8 +64,8 @@ class _CommunityFeedState extends State<CommunityFeed> {
   }
 
   @override
-  Widget build(BuildContext context) => AppBrandedBackground(
-    variant: AppBackgroundVariant.architecture,
+  Widget build(BuildContext context) => ColoredBox(
+    color: Theme.of(context).colorScheme.surface,
     child: ListenableBuilder(
       listenable: Listenable.merge([_model, widget.identity]),
       builder: (context, _) {
@@ -73,7 +73,7 @@ class _CommunityFeedState extends State<CommunityFeed> {
         final theme = Theme.of(context);
         final list = LayoutBuilder(
           builder: (context, box) {
-            final side = box.maxWidth > 650 ? (box.maxWidth - 620) / 2 : 16.0;
+            final side = box.maxWidth > 650 ? (box.maxWidth - 620) / 2 : 0.0;
             return RefreshIndicator(
               onRefresh: _model.refresh,
               child: CustomScrollView(
@@ -82,28 +82,15 @@ class _CommunityFeedState extends State<CommunityFeed> {
                 slivers: [
                   if (main)
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(side, 8, side, 8),
+                      padding: EdgeInsets.fromLTRB(side, 10, side, 4),
                       sliver: SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            CommunityStories(
-                              entries: _model.stories,
-                              repository: widget.repository,
-                              loadAvatar: widget.identity.avatar,
-                              identity: widget.identity.profile?.identity,
-                              error: _model.storiesError,
-                              retry: _model.refresh,
-                            ),
-                            const SizedBox(height: 12),
-                            CommunityFeedTabs(
-                              mode: _model.mode,
-                              onSelected: (value) {
-                                if (_scroll.hasClients) _scroll.jumpTo(0);
-                                unawaited(_model.select(value));
-                              },
-                            ),
-                          ],
+                        child: CommunityStories(
+                          entries: _model.stories,
+                          repository: widget.repository,
+                          loadAvatar: widget.identity.avatar,
+                          error: _model.storiesError,
+                          retry: _model.refresh,
+                          onClosed: _model.refreshStories,
                         ),
                       ),
                     ),
@@ -122,18 +109,12 @@ class _CommunityFeedState extends State<CommunityFeed> {
                         title: switch (widget.path) {
                           'saved' => 'No saved posts',
                           'archive' => 'Your archive is empty',
-                          _ =>
-                            _model.mode == 'following'
-                                ? 'No posts from your circle yet'
-                                : 'A quiet moment on campus',
+                          _ => 'A quiet moment on campus',
                         },
                         message: switch (widget.path) {
                           'saved' => 'Save a post to revisit it here.',
                           'archive' => 'Archived posts appear here until you restore or delete them.',
-                          _ =>
-                            _model.mode == 'following'
-                                ? 'Follow members to see their latest posts here.'
-                                : 'New community posts will appear here.',
+                          _ => 'New community posts will appear here.',
                         },
                         icon: widget.path == 'saved'
                             ? Icons.bookmark_border
@@ -148,7 +129,7 @@ class _CommunityFeedState extends State<CommunityFeed> {
                         final post = _model.items[index];
                         return Padding(
                           key: ValueKey(post.id),
-                          padding: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.only(bottom: 8),
                           child: CommunityPostCard(
                             post: post,
                             repository: widget.repository,
@@ -162,6 +143,14 @@ class _CommunityFeedState extends State<CommunityFeed> {
                               context,
                               () => _model.toggle(post, 'like'),
                             ),
+                            ensureLike: () => communityCommand(
+                              context,
+                              () => _model.toggle(post, 'like', desired: true),
+                            ),
+                            onReturn: () => _model.refreshEngagement(
+                              post.id,
+                              includeReactions: true,
+                            ),
                             save: () => communityCommand(
                               context,
                               () => _model.toggle(post, 'save'),
@@ -173,6 +162,8 @@ class _CommunityFeedState extends State<CommunityFeed> {
                                 repository: widget.repository,
                                 post: post,
                                 loadAvatar: widget.identity.avatar,
+                                onChanged: () =>
+                                    _model.refreshEngagement(post.id),
                               ),
                             ),
                             menu: () => communityPostMenu(
@@ -221,7 +212,11 @@ class _CommunityFeedState extends State<CommunityFeed> {
                         ),
                       ),
                     ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: main ? ShellTokens.actionSize + 32 : 24,
+                    ),
+                  ),
                 ],
               ),
             );
@@ -237,75 +232,6 @@ class _CommunityFeedState extends State<CommunityFeed> {
       },
     ),
   );
-}
-
-class CommunityFeedTabs extends StatelessWidget {
-  const CommunityFeedTabs({
-    super.key,
-    required this.mode,
-    required this.onSelected,
-  });
-  final String mode;
-  final ValueChanged<String> onSelected;
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: Row(
-        children: [
-          for (final (value, label) in [
-            ('for-you', 'For you'),
-            ('following', 'Following'),
-          ])
-            Expanded(
-              child: Semantics(
-                selected: mode == value,
-                child: TextButton(
-                  onPressed: () => onSelected(value),
-                  style: TextButton.styleFrom(
-                    foregroundColor: mode == value
-                        ? colors.primary
-                        : colors.onSurfaceVariant,
-                    textStyle: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: mode == value
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(label),
-                      ),
-                      if (mode == value)
-                        Positioned(
-                          bottom: 1,
-                          left: 5,
-                          right: 5,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                            child: const SizedBox(height: 2),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 class CommunityFeedSkeleton extends StatelessWidget {

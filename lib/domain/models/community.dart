@@ -83,31 +83,37 @@ class CommunityEntry {
     canComment: json['canComment'] == true,
     canLike: json['canLike'] == true,
   );
-  CommunityEntry withInteraction({bool? liked, bool? saved, bool? seen}) =>
-      CommunityEntry(
-        id: id,
-        kind: kind,
-        caption: caption,
-        author: author,
-        createdAt: createdAt,
-        expiresAt: expiresAt,
-        media: media,
-        isOwn: isOwn,
-        archived: archived,
-        seen: seen ?? this.seen,
-        liked: liked ?? this.liked,
-        saved: saved ?? this.saved,
-        likeCount:
-            likeCount +
+  CommunityEntry withInteraction({
+    bool? liked,
+    bool? saved,
+    bool? seen,
+    int? comments,
+    int? likes,
+  }) => CommunityEntry(
+    id: id,
+    kind: kind,
+    caption: caption,
+    author: author,
+    createdAt: createdAt,
+    expiresAt: expiresAt,
+    media: media,
+    isOwn: isOwn,
+    archived: archived,
+    seen: seen ?? this.seen,
+    liked: liked ?? this.liked,
+    saved: saved ?? this.saved,
+    likeCount:
+        likes ??
+        likeCount +
             (liked == null || liked == this.liked
                 ? 0
                 : liked
                 ? 1
                 : -1),
-        commentCount: commentCount,
-        canComment: canComment,
-        canLike: canLike,
-      );
+    commentCount: comments ?? commentCount,
+    canComment: canComment,
+    canLike: canLike,
+  );
 }
 
 @immutable

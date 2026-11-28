@@ -275,10 +275,6 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(quick(label));
         await tester.pumpAndSettle();
-        expect(
-          find.text(label == 'Tools' ? 'Tools' : '$label coming soon'),
-          findsOneWidget,
-        );
         expect(quick(label), findsNothing);
         expect(
           shellRouter(tester).routeInformationProvider.value.uri.path,
@@ -290,8 +286,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(quick(label), findsNothing);
         expect(
-          find.text(label == 'Tools' ? 'Tools' : '$label coming soon'),
-          findsOneWidget,
+          shellRouter(tester).routeInformationProvider.value.uri.path,
+          '/${label.toLowerCase()}',
         );
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();

@@ -14,11 +14,13 @@ class CommunityAuthor extends StatelessWidget {
     required this.author,
     required this.loadAvatar,
     this.subtitle,
+    this.showUsername = true,
     this.size = 38,
   });
   final PublicUserIdentity author;
   final CommunityAvatarLoader loadAvatar;
   final String? subtitle;
+  final bool showUsername;
   final double size;
   @override
   Widget build(BuildContext context) {
@@ -42,14 +44,15 @@ class CommunityAuthor extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Text(
-                    subtitle ?? '@${author.username}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (subtitle != null || showUsername)
+                    Text(
+                      subtitle ?? '@${author.username}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                 ],
               ),
             ),

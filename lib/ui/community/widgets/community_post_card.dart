@@ -1,14 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+
 import 'package:intl/intl.dart';
 
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
-import '../../core/themes/app_tokens.dart';
+
 import 'community_author.dart';
-import 'community_media.dart';
+import 'community_gallery.dart';
+import 'community_reaction_icon.dart';
+
+export 'community_gallery.dart' show CommunityGallery;
 
 class CommunityPostCard extends StatelessWidget {
   const CommunityPostCard({
@@ -17,11 +20,13 @@ class CommunityPostCard extends StatelessWidget {
     required this.repository,
     required this.loadAvatar,
     required this.like,
+    required this.ensureLike,
     required this.save,
     required this.comment,
     required this.menu,
     required this.share,
     this.onExpose,
+    this.onReturn,
     this.detail = false,
     this.initialPhoto = 0,
     this.likeBusy = false,
@@ -30,8 +35,8 @@ class CommunityPostCard extends StatelessWidget {
   final CommunityEntry post;
   final CommunityRepository repository;
   final CommunityAvatarLoader loadAvatar;
-  final VoidCallback like, save, comment, menu, share;
-  final VoidCallback? onExpose;
+  final VoidCallback like, ensureLike, save, comment, menu, share;
+  final VoidCallback? onExpose, onReturn;
   final bool detail, likeBusy, saveBusy;
   final int initialPhoto;
 
@@ -44,78 +49,97 @@ class CommunityPostCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: CommunityAuthor(
-                  author: post.author,
-                  loadAvatar: loadAvatar,
-                  size: 35,
-                  subtitle:
-                      '@${post.author.username}  ·  ${DateFormat.MMMd().format(post.createdAt.toLocal())}',
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 8, 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: CommunityAuthor(
+                    author: post.author,
+                    loadAvatar: loadAvatar,
+                    size: 36,
+                    showUsername: false,
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Post options',
-                onPressed: menu,
-                icon: const Icon(Icons.more_horiz_rounded),
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Post options',
+                  onPressed: menu,
+                  icon: const Icon(Icons.more_horiz_rounded),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
           if (post.media.isNotEmpty)
             CommunityGallery(
               post: post,
               repository: repository,
               detail: detail,
               initialPhoto: initialPhoto,
-              like: !post.liked && !post.archived && !likeBusy ? like : null,
+              onReturn: onReturn,
+              like: post.archived || !post.canLike ? null : ensureLike,
             ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    CommunityPostAction(
-                      label: post.liked ? 'Unlike post' : 'Like post',
-                      icon: post.liked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      color: post.liked ? scheme.error : null,
-                      onPressed: likeBusy || post.archived ? null : like,
-                      count: post.likeCount,
-                    ),
-                    CommunityPostAction(
-                      label: 'Comments',
-                      onPressed: comment,
-                      icon: Icons.chat_bubble_outline_rounded,
-                      count: post.commentCount,
-                    ),
-                    IconButton(
-                      tooltip: 'Share post',
-                      onPressed: post.archived ? null : share,
-                      icon: const Icon(Icons.ios_share_rounded),
-                    ),
-                  ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      CommunityPostAction(
+                        label: post.liked ? 'Unlike post' : 'Like post',
+                        icon: post.liked
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: post.liked ? scheme.error : null,
+                        onPressed:
+                            likeBusy ||
+                                post.archived ||
+                                (!post.canLike && !post.liked)
+                            ? null
+                            : like,
+                        count: post.likeCount,
+                        animate: true,
+                      ),
+                      CommunityPostAction(
+                        label: 'Comments',
+                        onPressed: comment,
+                        icon: Icons.chat_bubble_outline_rounded,
+                        count: post.commentCount,
+                      ),
+                      IconButton(
+                        tooltip: 'Share post',
+                        onPressed: post.archived ? null : share,
+                        icon: const Icon(Icons.send_outlined, size: 22),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: post.saved ? 'Remove from saved' : 'Save post',
-                isSelected: post.saved,
-                onPressed: saveBusy || post.archived ? null : save,
-                icon: const Icon(Icons.bookmark_border_rounded),
-                selectedIcon: Icon(
-                  Icons.bookmark_rounded,
-                  color: scheme.primary,
+                IconButton(
+                  tooltip: post.saved ? 'Remove from saved' : 'Save post',
+                  onPressed: saveBusy || post.archived ? null : save,
+                  icon: CommunityReactionIcon(
+                    icon: post.saved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    color: post.saved ? scheme.primary : null,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (post.caption.isNotEmpty)
             CommunityCaption(text: post.caption, expanded: detail),
-          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              DateFormat.yMMMd().format(post.createdAt.toLocal()),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
           Divider(height: 1, color: scheme.outlineVariant),
         ],
       ),
@@ -132,6 +156,7 @@ class CommunityPostAction extends StatelessWidget {
     this.color,
     this.size = 23,
     this.onPressed,
+    this.animate = false,
   });
 
   final String label;
@@ -140,6 +165,7 @@ class CommunityPostAction extends StatelessWidget {
   final Color? color;
   final double size;
   final VoidCallback? onPressed;
+  final bool animate;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -155,7 +181,10 @@ class CommunityPostAction extends StatelessWidget {
       icon: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: size),
+          if (animate)
+            CommunityReactionIcon(icon: icon, size: size, color: color)
+          else
+            Icon(icon, size: size),
           if (count > 0) ...[
             const SizedBox(width: 5),
             Text(
@@ -191,7 +220,7 @@ class _CommunityCaptionState extends State<CommunityCaption> {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium!;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 3, 4, 9),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final measurer = TextPainter(
@@ -219,175 +248,6 @@ class _CommunityCaptionState extends State<CommunityCaption> {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class CommunityGallery extends StatefulWidget {
-  const CommunityGallery({
-    super.key,
-    required this.post,
-    required this.repository,
-    required this.detail,
-    this.initialPhoto = 0,
-    this.like,
-  });
-  final CommunityEntry post;
-  final CommunityRepository repository;
-  final bool detail;
-  final int initialPhoto;
-  final VoidCallback? like;
-  @override
-  State<CommunityGallery> createState() => _CommunityGalleryState();
-}
-
-class _CommunityGalleryState extends State<CommunityGallery> {
-  late int _index = widget.initialPhoto.clamp(0, widget.post.media.length - 1);
-  late final _pages = PageController(initialPage: _index);
-  bool _showLike = false;
-  Timer? _feedback;
-
-  void _doubleTap() {
-    widget.like?.call();
-    if (widget.like == null || MediaQuery.disableAnimationsOf(context)) return;
-    setState(() => _showLike = true);
-    _feedback?.cancel();
-    _pages.dispose();
-    _feedback = Timer(const Duration(milliseconds: 450), () {
-      if (mounted) setState(() => _showLike = false);
-    });
-  }
-
-  @override
-  void dispose() {
-    _feedback?.cancel();
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(CommunityGallery old) {
-    super.didUpdateWidget(old);
-    if (_index >= widget.post.media.length) _index = 0;
-  }
-
-  void _open(BuildContext context, CommunityImage image) {
-    if (!widget.detail) {
-      context.push(
-        Uri(
-          path: '/posts/${widget.post.id}',
-          queryParameters: {if (_index > 0) 'photo': '$_index'},
-        ).toString(),
-      );
-      return;
-    }
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: SafeArea(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              InteractiveViewer(
-                child: CommunityMedia(
-                  repository: widget.repository,
-                  image: image,
-                  full: true,
-                  fit: BoxFit.contain,
-                ),
-              ),
-              Align(
-                alignment: Alignment.topRight,
-                child: IconButton(
-                  color: Colors.white,
-                  tooltip: 'Close photo',
-                  onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final media = widget.post.media;
-    final first = media.first;
-    final ratio = (first.width / first.height).clamp(.8, 1.85);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppTokens.controlRadius),
-      child: AspectRatio(
-        aspectRatio: ratio,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            PageView.builder(
-              controller: _pages,
-              allowImplicitScrolling: true,
-              itemCount: media.length,
-              onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (context, i) => GestureDetector(
-                onTap: () => _open(context, media[i]),
-                onDoubleTap: widget.like == null ? null : _doubleTap,
-                child: ColoredBox(
-                  color: scheme.surfaceContainerLow,
-                  child: CommunityMedia(
-                    repository: widget.repository,
-                    image: media[i],
-                    full: widget.detail,
-                    fit:
-                        widget.detail ||
-                            ((media[i].width / media[i].height) - ratio).abs() >
-                                .45
-                        ? BoxFit.contain
-                        : BoxFit.cover,
-                    label: 'Post image ${i + 1} of ${media.length}',
-                  ),
-                ),
-              ),
-            ),
-            if (media.length > 1)
-              Positioned(
-                right: 10,
-                top: 10,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .64),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    child: Text(
-                      '${_index + 1}/${media.length}',
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
-            if (_showLike)
-              const IgnorePointer(
-                child: ExcludeSemantics(
-                  child: Center(
-                    child: Icon(
-                      Icons.favorite_rounded,
-                      color: Colors.white,
-                      size: 56,
-                      shadows: [Shadow(blurRadius: 20)],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }
