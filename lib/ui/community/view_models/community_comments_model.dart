@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/community_repository.dart';
@@ -10,7 +12,7 @@ class CommunityCommentsModel extends ChangeNotifier {
   List<CommunityComment> items = const [];
   CommunityComment? parent;
   String? next;
-  Object? error;
+  Object? error, sendError;
   bool loading = false, sending = false, _disposed = false;
   bool? _currentCanWrite;
   bool get canWrite => _currentCanWrite ?? (post.canComment && !post.archived);
@@ -26,6 +28,7 @@ class CommunityCommentsModel extends ChangeNotifier {
     items = const [];
     next = null;
     _sendId = _sendText = null;
+    sendError = null;
     await load(reset: true);
   }
 
@@ -77,7 +80,10 @@ class CommunityCommentsModel extends ChangeNotifier {
     } catch (e) {
       if (_current(generation)) {
         error = e;
-        if (e is CommunityFailure && e.unavailable) items = const [];
+        if (e is CommunityFailure && e.unavailable) {
+          items = const [];
+          _currentCanWrite = false;
+        }
       }
     } finally {
       if (_current(generation)) {
@@ -89,9 +95,9 @@ class CommunityCommentsModel extends ChangeNotifier {
 
   Future<bool> send(String raw) async {
     final value = raw.trim();
-    if (value.isEmpty || sending) return false;
+    if (value.isEmpty || sending || !canWrite) return false;
     if (value.runes.length > 1000) {
-      error = const CommunityFailure(
+      sendError = const CommunityFailure(
         'Comments can contain up to 1,000 characters.',
       );
       _publish();
@@ -102,18 +108,19 @@ class CommunityCommentsModel extends ChangeNotifier {
       _sendText = value;
     }
     sending = true;
-    error = null;
+    sendError = null;
+    final thread = parent?.id;
     _publish();
     try {
       await repository.mutate(
         'entries/${post.id}/comments/$_sendId',
-        data: {'text': value, 'parentId': parent?.id},
+        data: {'text': value, 'parentId': thread},
       );
       _sendId = _sendText = null;
-      await load(reset: true);
+      if (!_disposed && thread == parent?.id) unawaited(load(reset: true));
       return true;
     } catch (e) {
-      error = e;
+      sendError = e;
       return false;
     } finally {
       sending = false;
@@ -141,16 +148,18 @@ class CommunityCommentsModel extends ChangeNotifier {
     }
   }
 
-  Future<void> remove(CommunityComment comment) async {
+  Future<bool> remove(CommunityComment comment) async {
     try {
       await repository.mutate(
         'entries/${post.id}/comments/${comment.id}',
         method: 'DELETE',
       );
       await load(reset: true);
+      return true;
     } catch (e) {
       error = e;
       _publish();
+      return false;
     }
   }
 

@@ -13,14 +13,24 @@ class ProfileActions extends StatelessWidget {
     required this.onFollow,
     required this.onShare,
     this.requested = false,
+    this.onMessage,
   });
   final bool isSelf, isFollowing, pending;
   final bool requested;
   final VoidCallback onEdit, onFollow, onShare;
+  final VoidCallback? onMessage;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final style = ProfileTokens.actionStyle(context);
+      final emphasized = style.copyWith(
+        backgroundColor: WidgetStatePropertyAll(
+          Theme.of(context).colorScheme.primary,
+        ),
+        foregroundColor: WidgetStatePropertyAll(
+          Theme.of(context).colorScheme.onPrimary,
+        ),
+      );
       final primary = isSelf
           ? FilledButton(
               onPressed: onEdit,
@@ -35,12 +45,12 @@ class ProfileActions extends StatelessWidget {
                   : 'Follow',
               running: pending,
               onPressed: onFollow,
-              style: style,
+              style: !isFollowing && !requested ? emphasized : style,
             );
       final share = FilledButton(
-        onPressed: onShare,
+        onPressed: isSelf ? onShare : onMessage,
         style: style,
-        child: const Text('Share profile'),
+        child: Text(isSelf ? 'Share profile' : 'Message'),
       );
       if (box.maxWidth < 280 ||
           MediaQuery.textScalerOf(context).scale(14) > 21) {

@@ -55,7 +55,7 @@ lib/
       view_models/                # Search, filters, pagination, favorites and ratings.
     onboarding/
       widgets/                    # Splash, three tour screens, artwork and startup flow.
-      view_models/                # App entry coordination and foreground re-entry.
+      view_models/                # Cold-launch coordination and onboarding state.
     auth/
       widgets/                    # Entry choices, sign-in/up and account setup.
       view_models/                # Credentials/OTP state and shared photo selection.
@@ -99,8 +99,8 @@ logout. See [the session lifecycle report](Docs/auth-session-lifecycle.md) for
 state transitions, recovery behavior, verification, and Android test steps.
 The [startup regression report](Docs/auth-startup-regression.md) documents native
 splash release during saved-session restoration and restart/device verification.
-The [universal splash report](Docs/universal-splash.md) records full animation
-coordination, persisted onboarding completion, and retained-navigation re-entry.
+The [universal splash report](Docs/universal-splash.md) records startup animation
+coordination and persisted onboarding completion.
 See [the API integration report](Docs/auth-api-integration.md) for configuration,
 scope and verification, and [the initial UI report](Docs/onboarding-auth-implementation.md)
 for the initial screen map and integration contract. The
@@ -120,7 +120,7 @@ create other future paths only alongside code needed by a real feature.
 | Location | Responsibility | Current status |
 | --- | --- | --- |
 | `lib/ui/<feature>/widgets/` | Feature screen and its local widgets. | Implemented for `home`, `onboarding`, `auth`, `marketplace` and `profile`. |
-| `lib/ui/<feature>/view_models/` | Presentation logic, UI state, and user-action methods. | Auth presentation, credential validation, photo state, and app-entry/re-entry coordination. |
+| `lib/ui/<feature>/view_models/` | Presentation logic, UI state, and user-action methods. | Auth presentation, credential validation, photo state, and cold-launch coordination. |
 | `lib/ui/core/ui/` | Reusable, configurable widget classes shared across features. | Shared branding, surfaces, avatars, async controls, skeletons, feedback, crest and motion. |
 | `lib/ui/core/themes/` | Shared theme configuration. | Exists. |
 | `lib/data/repositories/` | Sources of truth organized by application data type; contracts and implementations, including authentication and session state. | Authentication, marketplace and profile contracts/API implementations; auth persistence completes before authentication succeeds. |
@@ -248,8 +248,8 @@ restoration open Home. Back closes the drawer or popup before leaving the featur
 Onboarding completion is
 persisted separately from credentials: first-time users see the tour, returning
 unauthenticated users see the existing auth entry, and validated sessions open
-Home after the full splash. Genuine background returns replay the same splash
-over the retained router without resetting navigation or calling `/me` again.
+Home after the full splash. Background returns resume the retained router and
+the current screen directly. Session restoration runs at startup.
 
 The authenticated marketplace now implements `/market` and nested `/market/:placeId`
 inside the retained Market branch. Search, categories, news/advertisements, place

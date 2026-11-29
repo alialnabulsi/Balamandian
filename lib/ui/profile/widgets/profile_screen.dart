@@ -79,6 +79,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _relationship(UserProfile profile) async {
+    if (_model.following) return;
+    if (profile.isFollowing || profile.followRequested) {
+      final action = await communityMenu<String>(
+        context,
+        child: CommunityMenuBody(
+          title: profile.identity.displayName,
+          children: [
+            CommunityMenuOption(
+              profile.followRequested ? 'Cancel follow request' : 'Unfollow',
+              Icons.person_remove_outlined,
+              'unfollow',
+            ),
+            if (widget.community != null && profile.isFollowing)
+              const CommunityMenuOption(
+                'Mute posts or stories',
+                Icons.volume_off_outlined,
+                'mute',
+              ),
+          ],
+        ),
+      );
+      if (!mounted || action == null) return;
+      if (action == 'mute') {
+        await communityMenu<void>(
+          context,
+          child: CommunityMuteSheet(
+            repository: widget.community!,
+            memberId: profile.identity.id,
+            name: profile.identity.displayName,
+          ),
+        );
+        return;
+      }
+    }
+    await _model.toggleFollow();
+    if (mounted && _model.error == null) widget.community?.invalidate();
+  }
+
   Future<void> _safety(
     UserProfile profile,
     CommunityRepository community,
@@ -272,34 +311,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   requested: profile.followRequested,
                                   pending: _model.following,
                                   onEdit: () => context.push('/profile/edit'),
-                                  onFollow: () async {
-                                    await _model.toggleFollow();
-                                    if (mounted && _model.error == null) {
-                                      community?.invalidate();
-                                    }
-                                  },
+                                  onFollow: () => _relationship(profile),
+                                  onMessage:
+                                      MessagingScope.maybeOf(
+                                            context,
+                                            listen: false,
+                                          ) ==
+                                          null
+                                      ? null
+                                      : () => openDirectChat(
+                                          context,
+                                          profile.identity.id,
+                                        ),
                                   onShare: _share,
                                 ),
-                                if (!profile.isSelf &&
-                                    MessagingScope.maybeOf(
-                                          context,
-                                          listen: false,
-                                        ) !=
-                                        null)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: TextButton.icon(
-                                      icon: const Icon(
-                                        Icons.chat_bubble_outline_rounded,
-                                        size: 18,
-                                      ),
-                                      label: const Text('Message'),
-                                      onPressed: () => openDirectChat(
-                                        context,
-                                        profile.identity.id,
-                                      ),
-                                    ),
-                                  ),
                                 if (_model.error != null) ...[
                                   const SizedBox(height: 12),
                                   FormMessage(_model.error!),
@@ -323,14 +348,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 14),
                           ProfilePostsSection(
                             count: profile.postsCount,
                             isSelf: profile.isSelf,
-                            grid: community == null
+                            gridBuilder: community == null
                                 ? null
-                                : CommunityProfileGrid(
+                                : (collection) => CommunityProfileGrid(
                                     repository: community,
+                                    collection: collection,
                                     userId: profile.identity.id,
                                     own: profile.isSelf,
                                     locked: locked,

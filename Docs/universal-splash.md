@@ -1,5 +1,9 @@
 # Universal animated entry
 
+This report records the original implementation. Refinements Batch 1 removed
+the foreground replay described below. Android now resumes the current screen
+directly, and a cold launch still runs the startup sequence.
+
 Implemented on the existing `feature/auth-session-lifecycle` branch, with changes
 left uncommitted. No new branch, commits, merges, pushes, application-data reset,
 backend changes, new dependencies or encryption changes were made.

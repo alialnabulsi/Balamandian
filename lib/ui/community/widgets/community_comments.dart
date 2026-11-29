@@ -18,10 +18,16 @@ class CommunityComments extends StatefulWidget {
     required this.repository,
     required this.post,
     required this.loadAvatar,
+    this.postHeader,
+    this.discussionKey,
+    this.onChanged,
   });
   final CommunityRepository repository;
   final CommunityEntry post;
   final CommunityAvatarLoader loadAvatar;
+  final Widget? postHeader;
+  final Key? discussionKey;
+  final VoidCallback? onChanged;
   @override
   State<CommunityComments> createState() => _CommunityCommentsState();
 }
@@ -31,8 +37,9 @@ class _CommunityCommentsState extends State<CommunityComments> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   final _sheet = DraggableScrollableController();
+  final _replyAnchor = GlobalKey();
   final _drafts = <String?, String>{};
-  bool _changed = false;
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +80,12 @@ class _CommunityCommentsState extends State<CommunityComments> {
     _text.text = _drafts[comment?.id] ?? '';
     if (!write) _focus.unfocus();
     await model.thread(comment);
+    if (!mounted) return;
+    if (widget.discussionKey != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showDiscussion();
+      });
+    }
     if (mounted && write && model.canWrite) _focus.requestFocus();
   }
 
@@ -114,8 +127,7 @@ class _CommunityCommentsState extends State<CommunityComments> {
           'Delete comment?',
           'Any replies under this comment will also be removed.',
         )) {
-      await model.remove(comment);
-      if (mounted) _changed = true;
+      if (await model.remove(comment) && mounted) widget.onChanged?.call();
     }
     if (action == 'report' && mounted) {
       await communityMenu<void>(
@@ -129,17 +141,50 @@ class _CommunityCommentsState extends State<CommunityComments> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope(
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop && _changed) {
-        final repository = widget.repository;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (repository.userId != null) repository.invalidate();
-        });
+  Future<void> _send(ScrollController? scroll) async {
+    final draft = _text.text;
+    if (!await model.send(draft) || !mounted) return;
+    if (_text.text == draft) _text.clear();
+    _drafts.remove(model.parent?.id);
+    if (scroll?.hasClients == true) scroll!.jumpTo(0);
+    _showDiscussion();
+    widget.onChanged?.call();
+  }
+
+  void _showDiscussion() {
+    final target = model.parent != null ? _replyAnchor : widget.discussionKey;
+    if (target case final GlobalKey key) {
+      if (key.currentContext case final anchor? when anchor.mounted) {
+        unawaited(Scrollable.ensureVisible(anchor));
       }
-    },
-    child: Padding(
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget discussion(ScrollController? scroll) => ListenableBuilder(
+      listenable: model,
+      builder: (context, _) => CommunityDiscussionBody(
+        model: model,
+        loadAvatar: widget.loadAvatar,
+        scroll: scroll,
+        postHeader: widget.postHeader,
+        discussionKey: widget.discussionKey,
+        replyAnchor: _replyAnchor,
+        onOptions: _options,
+        onThread: _thread,
+        onResize: (expand) => _resize(expand ? .96 : .56),
+        composer: CommunityCommentInput(
+          text: _text,
+          focus: _focus,
+          isReply: model.parent != null,
+          sending: model.sending,
+          onSend: () => _send(scroll),
+        ),
+      ),
+    );
+    if (widget.postHeader != null) return discussion(null);
+    return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DraggableScrollableSheet(
         controller: _sheet,
@@ -149,117 +194,150 @@ class _CommunityCommentsState extends State<CommunityComments> {
         maxChildSize: .96,
         snap: true,
         snapSizes: const [.56],
-        builder: (context, scroll) => ListenableBuilder(
-          listenable: model,
-          builder: (context, _) {
-            final theme = Theme.of(context);
-            return Material(
-              color: theme.colorScheme.surface,
-              clipBehavior: Clip.antiAlias,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(26),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  children: [
-                    CommunityDiscussionHeader(
-                      reply: model.parent != null,
-                      onBack: model.sending ? null : () => _thread(null),
-                      onResize: (expand) => _resize(expand ? .96 : .56),
-                    ),
-                    if (model.loading)
-                      const LinearProgressIndicator(
-                        semanticsLabel: 'Loading comments',
-                      ),
-                    Expanded(
-                      child: ListView.builder(
-                        controller: scroll,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        itemCount:
-                            model.items.length + (model.parent == null ? 1 : 2),
-                        itemBuilder: (context, index) {
-                          final parent = model.parent;
-                          if (parent != null && index == 0) {
-                            return CommunityReplyContext(comment: parent);
-                          }
-                          final itemIndex = parent == null ? index : index - 1;
-                          if (itemIndex == model.items.length) {
-                            return Column(
-                              children: [
-                                if (!model.loading &&
-                                    model.error == null &&
-                                    model.items.isEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.all(22),
-                                    child: Text(
-                                      model.parent == null
-                                          ? 'Start the conversation'
-                                          : 'No replies yet',
-                                    ),
-                                  ),
-                                if (model.error != null)
-                                  Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: FormMessage(model.error.toString()),
-                                  ),
-                                if (model.next != null || model.error != null)
-                                  TextButton(
-                                    onPressed: model.loading
-                                        ? null
-                                        : () => model.load(
-                                            reset: model.items.isEmpty,
-                                          ),
-                                    child: Text(
-                                      model.error != null
-                                          ? 'Retry'
-                                          : 'Load more',
-                                    ),
-                                  ),
-                              ],
-                            );
-                          }
-                          final comment = model.items[itemIndex];
-                          return CommentRow(
-                            comment: comment,
-                            loadAvatar: widget.loadAvatar,
-                            liked: model.liked(comment),
-                            likePending: model.pending(comment),
-                            onLike: () => model.toggle(comment),
-                            onOptions: () => _options(comment),
-                            onReply: model.parent == null
-                                ? () => _thread(comment, write: true)
-                                : null,
-                            onOpenThread:
-                                model.parent == null && comment.replies > 0
-                                ? () => _thread(comment)
-                                : null,
-                          );
-                        },
-                      ),
-                    ),
-                    if (model.canWrite)
-                      CommunityCommentInput(
-                        text: _text,
-                        focus: _focus,
-                        isReply: model.parent != null,
-                        sending: model.sending,
-                        onSend: () async {
-                          if (await model.send(_text.text) && mounted) {
-                            _text.clear();
-                            _drafts.remove(model.parent?.id);
-                            _changed = true;
-                          }
-                        },
-                      ),
-                  ],
-                ),
-              ),
-            );
-          },
+        builder: (context, scroll) => Material(
+          color: Theme.of(context).colorScheme.surface,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          child: SafeArea(top: false, child: discussion(scroll)),
         ),
       ),
-    ),
+    );
+  }
+}
+
+class CommunityDiscussionBody extends StatelessWidget {
+  const CommunityDiscussionBody({
+    super.key,
+    required this.model,
+    required this.loadAvatar,
+    required this.scroll,
+    required this.postHeader,
+    required this.discussionKey,
+    required this.replyAnchor,
+    required this.onOptions,
+    required this.onThread,
+    required this.onResize,
+    required this.composer,
+  });
+
+  final CommunityCommentsModel model;
+  final CommunityAvatarLoader loadAvatar;
+  final ScrollController? scroll;
+  final Widget? postHeader;
+  final Key? discussionKey;
+  final Key replyAnchor;
+  final ValueChanged<CommunityComment> onOptions;
+  final Future<void> Function(CommunityComment?, {bool write}) onThread;
+  final ValueChanged<bool> onResize;
+  final Widget composer;
+
+  @override
+  Widget build(BuildContext context) {
+    final inline = postHeader != null;
+    final showPost = inline && model.parent == null;
+    final header = CommunityDiscussionHeader(
+      key: discussionKey,
+      reply: model.parent != null,
+      onBack: model.sending ? null : () => onThread(null),
+      onResize: onResize,
+      inline: inline,
+    );
+    final busy = model.loading && model.items.isEmpty;
+    return Column(
+      children: [
+        if (!showPost) header,
+        if (!showPost && busy)
+          const LinearProgressIndicator(semanticsLabel: 'Loading comments'),
+        Expanded(
+          child: CustomScrollView(
+            controller: scroll,
+            slivers: [
+              if (inline) SliverToBoxAdapter(child: postHeader),
+              if (showPost) SliverToBoxAdapter(child: header),
+              if (showPost && busy)
+                const SliverToBoxAdapter(
+                  child: LinearProgressIndicator(
+                    semanticsLabel: 'Loading comments',
+                  ),
+                ),
+              if (model.parent case final parent?)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  sliver: SliverToBoxAdapter(
+                    child: CommunityReplyContext(
+                      key: replyAnchor,
+                      comment: parent,
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                sliver: SliverList.builder(
+                  itemCount: model.items.length,
+                  itemBuilder: (context, index) {
+                    final parent = model.parent;
+                    final comment = model.items[index];
+                    return CommentRow(
+                      key: ValueKey(comment.id),
+                      comment: comment,
+                      loadAvatar: loadAvatar,
+                      liked: model.liked(comment),
+                      likePending: model.pending(comment),
+                      onLike: () => model.toggle(comment),
+                      onOptions: () => onOptions(comment),
+                      onReply: parent == null
+                          ? () => onThread(comment, write: true)
+                          : null,
+                      onOpenThread: parent == null && comment.replies > 0
+                          ? () => onThread(comment)
+                          : null,
+                    );
+                  },
+                ),
+              ),
+              SliverToBoxAdapter(child: CommunityCommentsStatus(model: model)),
+            ],
+          ),
+        ),
+        if (model.sendError case final error?)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: FormMessage(error.toString()),
+          ),
+        if (model.canWrite) composer,
+      ],
+    );
+  }
+}
+
+class CommunityCommentsStatus extends StatelessWidget {
+  const CommunityCommentsStatus({super.key, required this.model});
+
+  final CommunityCommentsModel model;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (!model.loading && model.error == null && model.items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(22),
+          child: Text(
+            model.parent == null ? 'Start the conversation' : 'No replies yet',
+          ),
+        ),
+      if (model.error case final error?)
+        Padding(
+          padding: const EdgeInsets.all(6),
+          child: FormMessage(error.toString()),
+        ),
+      if (model.next != null || model.error != null)
+        TextButton(
+          onPressed: model.loading
+              ? null
+              : () => model.load(reset: model.items.isEmpty),
+          child: Text(model.error != null ? 'Retry' : 'Load more'),
+        ),
+    ],
   );
 }
 

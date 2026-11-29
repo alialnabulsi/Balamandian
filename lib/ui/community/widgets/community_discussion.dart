@@ -8,38 +8,41 @@ class CommunityDiscussionHeader extends StatelessWidget {
     required this.reply,
     required this.onBack,
     required this.onResize,
+    this.inline = false,
   });
 
   final bool reply;
   final VoidCallback? onBack;
   final ValueChanged<bool> onResize;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onVerticalDragEnd: (details) =>
-              onResize(details.primaryVelocity! < 0),
-          onTap: () => onResize(true),
-          excludeFromSemantics: true,
-          child: SizedBox(
-            width: double.infinity,
-            height: 20,
-            child: Center(
-              child: Container(
-                width: 32,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.outline,
-                  borderRadius: BorderRadius.circular(2),
+        if (!inline)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragEnd: (details) =>
+                onResize(details.primaryVelocity! < 0),
+            onTap: () => onResize(true),
+            excludeFromSemantics: true,
+            child: SizedBox(
+              width: double.infinity,
+              height: 20,
+              child: Center(
+                child: Container(
+                  width: 32,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.outline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
@@ -61,15 +64,16 @@ class CommunityDiscussionHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Close comments',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close_rounded, size: 21),
-              ),
+              if (!inline)
+                IconButton(
+                  tooltip: 'Close comments',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded, size: 21),
+                ),
             ],
           ),
         ),
-        const Divider(height: 1),
+        if (!inline) const Divider(height: 1),
       ],
     );
   }
@@ -134,52 +138,55 @@ class CommunityCommentInput extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 7, 10, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: text,
-                focusNode: focus,
-                readOnly: sending,
-                maxLength: 1000,
-                minLines: 1,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  hintText: isReply ? 'Write a reply' : 'Write a comment',
-                  counterText: '',
-                  filled: true,
-                  fillColor: colors.surfaceContainerLow,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(22),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(22),
-                    borderSide: BorderSide(color: colors.primary),
+        child: TextFieldTapRegion(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: text,
+                  focusNode: focus,
+                  maxLength: 1000,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: isReply ? 'Write a reply' : 'Write a comment',
+                    counterText: '',
+                    filled: true,
+                    fillColor: colors.surfaceContainerLow,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      borderSide: BorderSide(color: colors.primary),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
-            ValueListenableBuilder(
-              valueListenable: text,
-              builder: (context, value, _) => IconButton.filled(
-                tooltip: isReply ? 'Send reply' : 'Send comment',
-                onPressed: sending || value.text.trim().isEmpty ? null : onSend,
-                icon: sending
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.arrow_upward_rounded, size: 20),
+              const SizedBox(width: 6),
+              ValueListenableBuilder(
+                valueListenable: text,
+                builder: (context, value, _) => IconButton.filled(
+                  tooltip: isReply ? 'Send reply' : 'Send comment',
+                  onPressed: sending || value.text.trim().isEmpty
+                      ? null
+                      : onSend,
+                  icon: sending
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.arrow_upward_rounded, size: 20),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

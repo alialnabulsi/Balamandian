@@ -37,7 +37,9 @@ class _CommunityEntryScreenState extends State<CommunityEntryScreen> {
   late Future<CommunityEntry> _request;
   CommunityEntry? _post;
   final Set<String> _pending = {};
+  final _discussionKey = GlobalKey();
   int _generation = 0;
+  int _commentRefresh = 0;
   @override
   void initState() {
     super.initState();
@@ -64,11 +66,28 @@ class _CommunityEntryScreenState extends State<CommunityEntryScreen> {
     super.dispose();
   }
 
-  Future<void> _toggle(String action) async {
-    final post = _post;
-    if (post == null || !_pending.add(action)) return;
+  Future<void> _refreshCommentCount() async {
     final generation = _generation;
-    final next = action == 'like' ? !post.liked : !post.saved;
+    final request = ++_commentRefresh;
+    try {
+      final latest = await widget.repository.entry(widget.id);
+      if (mounted && generation == _generation && request == _commentRefresh) {
+        setState(
+          () => _post = _post?.withInteraction(comments: latest.commentCount),
+        );
+      }
+    } on CommunityFailure catch (error) {
+      if (mounted && generation == _generation && error.unavailable) _refresh();
+    }
+  }
+
+  Future<void> _toggle(String action, {bool? desired}) async {
+    final post = _post;
+    if (post == null || post.archived) return;
+    final previous = action == 'like' ? post.liked : post.saved;
+    final next = desired ?? !previous;
+    if (next == previous || !_pending.add(action)) return;
+    final generation = _generation;
     setState(
       () => _post = action == 'like'
           ? post.withInteraction(liked: next)
@@ -155,41 +174,55 @@ class _CommunityEntryScreenState extends State<CommunityEntryScreen> {
                       icon: Icons.lock_outline,
                       onRetry: _refresh,
                     )
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        if (post.archived)
-                          const ListTile(
-                            leading: Icon(Icons.archive_outlined),
-                            title: Text('Archived post'),
-                          ),
-                        CommunityPostCard(
-                          post: post,
-                          repository: widget.repository,
-                          loadAvatar: widget.loadAvatar,
-                          detail: true,
-                          initialPhoto: widget.initialPhoto,
-                          likeBusy: _pending.contains('like'),
-                          saveBusy: _pending.contains('save'),
-                          like: () => unawaited(_toggle('like')),
-                          save: () => unawaited(_toggle('save')),
-                          comment: () => communityMenu<void>(
-                            context,
-                            scrollableSheet: true,
-                            child: CommunityComments(
-                              repository: widget.repository,
-                              post: post,
-                              loadAvatar: widget.loadAvatar,
+                  : CommunityComments(
+                      repository: widget.repository,
+                      post: post,
+                      loadAvatar: widget.loadAvatar,
+                      discussionKey: _discussionKey,
+                      onChanged: _refreshCommentCount,
+                      postHeader: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (post.archived)
+                            const ListTile(
+                              leading: Icon(Icons.archive_outlined),
+                              title: Text('Archived post'),
                             ),
+                          CommunityPostCard(
+                            post: post,
+                            repository: widget.repository,
+                            loadAvatar: widget.loadAvatar,
+                            detail: true,
+                            initialPhoto: widget.initialPhoto,
+                            likeBusy: _pending.contains('like'),
+                            saveBusy: _pending.contains('save'),
+                            like: () => unawaited(_toggle('like')),
+                            ensureLike: () =>
+                                unawaited(_toggle('like', desired: true)),
+                            save: () => unawaited(_toggle('save')),
+                            comment: () {
+                              if (_discussionKey.currentContext
+                                  case final anchor?) {
+                                unawaited(
+                                  Scrollable.ensureVisible(
+                                    anchor,
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 200),
+                                  ),
+                                );
+                              }
+                            },
+                            menu: () => communityPostMenu(
+                              context,
+                              widget.repository,
+                              post,
+                            ),
+                            share: () => shareCommunityPost(context, post),
                           ),
-                          menu: () => communityPostMenu(
-                            context,
-                            widget.repository,
-                            post,
-                          ),
-                          share: () => shareCommunityPost(context, post),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
             ),
           ),

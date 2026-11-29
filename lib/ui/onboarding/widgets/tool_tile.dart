@@ -10,58 +10,58 @@ class ToolTile extends StatelessWidget {
     required this.label,
     required this.compact,
     required this.tiny,
-    this.foreground,
-    this.background,
+    required this.foreground,
+    required this.background,
+    this.contentOpacity = 1,
   });
   final String icon, label;
   final bool compact, tiny;
-  final Color? foreground, background;
+  final Color foreground, background;
+  final double contentOpacity;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: EdgeInsets.symmetric(
         vertical: tiny
-            ? 7
+            ? 8
             : compact
             ? 9
-            : 13,
-        horizontal: 8,
+            : 11,
+        horizontal: 6,
       ),
       decoration: BoxDecoration(
         color: scheme.surface,
-        border: Border.all(color: scheme.outline),
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0a14263b),
-            offset: Offset(0, 4),
-            blurRadius: 14,
-          ),
-        ],
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        children: [
-          Container(
-            width: 37,
-            height: 37,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: background ?? scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(8),
+      child: Opacity(
+        opacity: contentOpacity,
+        child: Column(
+          spacing: 6,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: AssetIcon(icon, size: 20, color: foreground),
             ),
-            child: AssetIcon(
-              icon,
-              size: 24,
-              color: foreground ?? scheme.primary,
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: StartupTokens.text(
+                12,
+                16,
+                color: scheme.onSurface,
+                weight: FontWeight.w600,
+              ),
             ),
-          ),
-          SizedBox(height: compact ? 5 : 8),
-          Text(
-            label,
-            style: StartupTokens.text(11, 16, weight: FontWeight.w600),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

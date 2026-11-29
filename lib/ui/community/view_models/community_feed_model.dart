@@ -20,7 +20,6 @@ class CommunityFeedModel extends ChangeNotifier {
   final bool hasStories;
   List<CommunityEntry> items = const [], stories = const [];
   String? next;
-  String mode = 'for-you';
   Object? error, storiesError;
   bool loading = true, loadingMore = false;
   bool _disposed = false;
@@ -29,15 +28,10 @@ class CommunityFeedModel extends ChangeNotifier {
   int _storyGeneration = 0;
   final Set<String> _pending = {};
   final Set<String> _reportedViews = {};
+  final _engagementRequests = <String, Object>{};
   bool busy(String id, String action) => _pending.contains('$id:$action');
 
   void _invalidate() => unawaited(refresh(clear: true));
-  Future<void> select(String value) async {
-    if (mode == value) return;
-    mode = value;
-    await refresh(clear: true, refreshStories: false);
-  }
-
   Future<void> refresh({bool clear = false, bool refreshStories = true}) async {
     final generation = ++_generation;
     if (clear) {
@@ -74,6 +68,41 @@ class CommunityFeedModel extends ChangeNotifier {
     _publish();
   }
 
+  Future<void> refreshStories() => _stories(++_storyGeneration);
+
+  Future<void> refreshEngagement(
+    String id, {
+    bool includeReactions = false,
+  }) async {
+    final generation = _generation;
+    final request = _engagementRequests[id] = Object();
+    final startingPost = items.where((entry) => entry.id == id).firstOrNull;
+    final mayReadLike = includeReactions && !busy(id, 'like');
+    final mayReadSave = includeReactions && !busy(id, 'save');
+    try {
+      final latest = await repository.entry(id);
+      if (!_current(generation) || _engagementRequests[id] != request) return;
+      final item = items.where((entry) => entry.id == id).firstOrNull;
+      if (item == null) return;
+      final useLike =
+          mayReadLike && !busy(id, 'like') && startingPost?.liked == item.liked;
+      final useSave =
+          mayReadSave && !busy(id, 'save') && startingPost?.saved == item.saved;
+      _replace(
+        item.withInteraction(
+          liked: useLike ? latest.liked : null,
+          likes: useLike ? latest.likeCount : null,
+          saved: useSave ? latest.saved : null,
+          comments: latest.commentCount,
+        ),
+      );
+    } on CommunityFailure catch (error) {
+      if (_current(generation) && error.unavailable) repository.invalidate();
+    } finally {
+      if (_engagementRequests[id] == request) _engagementRequests.remove(id);
+    }
+  }
+
   void _scheduleExpiry() {
     _storyExpiry?.cancel();
     final now = DateTime.now();
@@ -104,7 +133,7 @@ class CommunityFeedModel extends ChangeNotifier {
       var page = await repository.entries(
         path,
         cursor: cursor,
-        query: {...query, if (path == 'feed') 'mode': mode},
+        query: {...query, if (path == 'feed') 'mode': 'for-you'},
       );
       // A ranked page can lose every item to current visibility rules.
       for (
@@ -116,7 +145,7 @@ class CommunityFeedModel extends ChangeNotifier {
         page = await repository.entries(
           path,
           cursor: page.next,
-          query: {...query, if (path == 'feed') 'mode': mode},
+          query: {...query, if (path == 'feed') 'mode': 'for-you'},
         );
       }
       if (!_current(generation)) return;
@@ -153,11 +182,20 @@ class CommunityFeedModel extends ChangeNotifier {
     _publish();
   }
 
-  Future<void> toggle(CommunityEntry item, String action) async {
+  Future<void> toggle(
+    CommunityEntry item,
+    String action, {
+    bool? desired,
+  }) async {
     final key = '${item.id}:$action';
+    final current = items.where((entry) => entry.id == item.id).firstOrNull;
+    if (current == null || current.archived) return;
+    item = current;
+    final previous = action == 'like' ? item.liked : item.saved;
+    final on = desired ?? !previous;
+    if (on == previous) return;
     if (!_pending.add(key)) return;
     final generation = _generation;
-    final on = action == 'like' ? !item.liked : !item.saved;
     _replace(
       action == 'like'
           ? item.withInteraction(liked: on)
@@ -168,7 +206,17 @@ class CommunityFeedModel extends ChangeNotifier {
         'entries/${item.id}/$action',
         method: on ? 'PUT' : 'DELETE',
       );
-      if (_current(generation) && path == 'saved' && action == 'save' && !on) {
+      if (!_current(generation) && !_disposed) {
+        final current = items.where((entry) => entry.id == item.id).firstOrNull;
+        if (current != null) {
+          _replace(
+            action == 'like'
+                ? current.withInteraction(liked: on)
+                : current.withInteraction(saved: on),
+          );
+        }
+      }
+      if (!_disposed && path == 'saved' && action == 'save' && !on) {
         items = List.unmodifiable(items.where((v) => v.id != item.id));
       }
     } catch (e) {

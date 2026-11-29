@@ -52,13 +52,13 @@ class _CrestCoinState extends State<CrestCoin>
           boxShadow: [
             BoxShadow(color: Color(0xffd3a717), offset: Offset(0, 2)),
             BoxShadow(
-              color: Color(0x26052d5d),
-              offset: Offset(0, 12),
-              blurRadius: 30,
+              color: Color(0x1f052d5d),
+              offset: Offset(0, 6),
+              blurRadius: 16,
             ),
           ],
         ),
-        child: UniversityCrest(size: widget.size, decorative: true),
+        child: _CoinFace(size: widget.size),
       ),
       builder: (context, child) {
         final t = ((_controller.value * 2000 - 100) / 1900).clamp(0.0, 1.0);
@@ -91,4 +91,32 @@ class _CrestCoinState extends State<CrestCoin>
       },
     ),
   );
+}
+
+class _CoinFace extends StatelessWidget {
+  const _CoinFace({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final assetSize = size / StartupAssets.crestInkFraction;
+    return SizedBox.square(
+      dimension: size,
+      child: ClipRect(
+        child: OverflowBox(
+          minWidth: assetSize,
+          maxWidth: assetSize,
+          minHeight: assetSize,
+          maxHeight: assetSize,
+          child: Image.asset(
+            StartupAssets.crest,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+            excludeFromSemantics: true,
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/themes/startup_tokens.dart';
+import '../../core/ui/brand.dart';
 
 class SplashLoadingLogo extends StatelessWidget {
   const SplashLoadingLogo({
@@ -10,9 +11,8 @@ class SplashLoadingLogo extends StatelessWidget {
     required this.progress,
     this.assetSize = 288,
   });
-  // Android's generated logo has 600px of visible ink inside its 1152px asset.
-  static const asset = 'assets/branding/splash_logo.png';
-  static const inkFraction = 600 / 1152;
+  static const asset = StartupAssets.crest;
+  static const inkFraction = StartupAssets.crestInkFraction;
   final Animation<double> progress;
   final double assetSize;
 

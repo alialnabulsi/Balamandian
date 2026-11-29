@@ -132,14 +132,13 @@ void main() {
     final button = find.text('Get started');
     expect(button.hitTestable(), findsOneWidget);
     expect(tester.getBottomRight(button).dy, lessThan(915 - 24));
-    expect(find.text('Your campus companion'), findsNothing);
-    expect(find.text('Ask your campus\nassistant'), findsNothing);
     expect(find.text('Where can I apply for financial aid?'), findsOneWidget);
     expect(
-      find.text("You can apply online through the University's"),
+      find.text(
+        'Apply online through the university’s Financial Aid Application.',
+      ),
       findsOneWidget,
     );
-    expect(find.text('Financial Aid Application.'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

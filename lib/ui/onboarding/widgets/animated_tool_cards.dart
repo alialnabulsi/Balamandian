@@ -1,18 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../core/themes/startup_tokens.dart';
 import 'tool_tile.dart';
 
 class AnimatedToolCards extends StatefulWidget {
-  const AnimatedToolCards({
-    super.key,
-    required this.width,
-    this.compact = false,
-    this.tiny = false,
-  });
-  final double width;
+  const AnimatedToolCards({super.key, this.compact = false, this.tiny = false});
   final bool compact, tiny;
 
   @override
@@ -70,107 +62,65 @@ class _AnimatedToolCardsState extends State<AnimatedToolCards>
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final palette = StartupPalette.of(context);
-    final tileWidth = (widget.width - 20) / 3;
-    final pitch = (widget.width - tileWidth) / 2;
-    final labelMeasure = TextPainter(
-      text: TextSpan(
-        text: 'Schedule',
-        style: StartupTokens.text(11, 16, weight: FontWeight.w600),
+    final tools = [
+      (
+        label: 'Schedule',
+        icon: 'calendar-dots',
+        foreground: scheme.primary,
+        background: scheme.primaryContainer,
       ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout(maxWidth: tileWidth - 18);
-    final tileHeight =
-        (widget.tiny
-            ? 14
-            : widget.compact
-            ? 18
-            : 26) +
-        37 +
-        (widget.compact ? 5 : 8) +
-        labelMeasure.height +
-        2;
-    labelMeasure.dispose();
-    final height = tileHeight * 1.04 + 12;
-    const labels = ['Schedule', 'Notes', 'GPA'];
-    const icons = ['calendar-dots', 'note-pencil', 'calculator'];
-    // Repeated copies enter/leave beyond the clip. A whole three-card cycle is
-    // visually identical at either endpoint, including scale and hop velocity.
-    final tiles = <Widget>[];
-    for (var slot = -5; slot <= 2; slot++) {
-      final tool = (slot + 1) % 3;
-      tiles.add(
-        SizedBox(
-          key: ValueKey('tool-${labels[tool]}-$slot'),
-          width: tileWidth,
-          child: ToolTile(
-            icon: icons[tool],
-            label: labels[tool],
-            compact: widget.compact,
-            tiny: widget.tiny,
-            foreground: tool == 1
-                ? palette.warning
-                : tool == 2
-                ? palette.success
-                : null,
-            background: tool == 1
-                ? palette.warningBg
-                : tool == 2
-                ? palette.successBg
-                : null,
-          ),
-        ),
-      );
-    }
-    return ExcludeSemantics(
-      child: IgnorePointer(
-        child: RepaintBoundary(
-          child: ClipRect(
-            child: SizedBox(
-              width: widget.width,
-              height: height,
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  final phase = (_reduced ? 0.0 : _controller.value) * 3;
-                  final step = phase.floor();
-                  final fraction = ((phase - step - .65) / .35).clamp(0.0, 1.0);
-                  final move = Curves.easeInOutCubic.transform(fraction);
-                  final travel = step + move;
-                  final hop = -3 * math.sin(math.pi * move);
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (var i = 0; i < tiles.length; i++)
-                        Positioned(
-                          left:
-                              widget.width / 2 +
-                              (i - 5 + travel) * pitch -
-                              tileWidth / 2,
-                          top: 6,
-                          child: Transform.translate(
-                            offset: Offset(0, hop),
-                            child: Transform.scale(
-                              scale:
-                                  .94 +
-                                  .16 *
-                                      (1 -
-                                          (i - 5 + travel).abs().clamp(
-                                            0.0,
-                                            1.0,
-                                          )),
-                              alignment: Alignment.center,
-                              child: tiles[i],
-                            ),
-                          ),
-                        ),
-                    ],
+      (
+        label: 'Notes',
+        icon: 'note-pencil',
+        foreground: palette.warning,
+        background: palette.warningBg,
+      ),
+      (
+        label: 'GPA',
+        icon: 'calculator',
+        foreground: palette.success,
+        background: palette.successBg,
+      ),
+    ];
+
+    return Semantics(
+      label: 'Schedule, Notes, GPA',
+      excludeSemantics: true,
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final phase = (_reduced ? 0.0 : _controller.value) * tools.length;
+            final step = phase.floor();
+            final fraction = ((phase - step - .65) / .35).clamp(0.0, 1.0);
+            final move = Curves.easeInOutCubic.transform(fraction);
+            final offset = step + (move < .5 ? 0 : 1);
+            // Keep every card within the row throughout the rotation.
+            final opacity = (1 - 2 * move).abs();
+
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: widget.compact ? 8 : 10,
+                children: List.generate(tools.length, (slot) {
+                  final tool = tools[(slot - offset) % tools.length];
+                  return Expanded(
+                    child: ToolTile(
+                      icon: tool.icon,
+                      label: tool.label,
+                      foreground: tool.foreground,
+                      background: tool.background,
+                      compact: widget.compact,
+                      tiny: widget.tiny,
+                      contentOpacity: opacity,
+                    ),
                   );
-                },
+                }),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

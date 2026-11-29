@@ -15,6 +15,7 @@ class CommunityRepository extends ChangeNotifier {
   String? get userId => _auth.user?.id;
   int _revision = 0;
   int get revision => _revision;
+  final _storyViews = <String, Future<void>>{};
 
   void invalidate() {
     _cancel.complete();
@@ -65,12 +66,22 @@ class CommunityRepository extends ChangeNotifier {
   }) => page(path, CommunityEntry.fromJson, cursor: cursor, query: query);
   Future<CommunityEntry> entry(String id) async =>
       CommunityEntry.fromJson(await object('entries/$id'));
-  Future<List<CommunityEntry>> stories({String? author}) async =>
-      List.unmodifiable(
-        (await _json(
-          author == null ? 'stories' : 'profiles/$author/stories',
-        ) as List).cast<CommunityJson>().map(CommunityEntry.fromJson),
-      );
+  Future<List<CommunityEntry>> stories({String? author}) async {
+    // The rail may refresh as the viewer closes while its last receipt is in flight.
+    await Future.wait(
+      _storyViews.values.map((request) => request.catchError((Object _) {})),
+    );
+    return List.unmodifiable(
+      (await _json(
+        author == null ? 'stories' : 'profiles/$author/stories',
+      ) as List).cast<CommunityJson>().map(CommunityEntry.fromJson),
+    );
+  }
+
+  Future<void> recordStoryView(String id) => _storyViews.putIfAbsent(
+    id,
+    () => mutate('entries/$id/seen').whenComplete(() => _storyViews.remove(id)),
+  );
   Future<Uint8List> image(String id, {bool full = false}) => _auth.withSession(
     (t) => _api.image(t, id, full: full, cancel: _cancel.future),
   );

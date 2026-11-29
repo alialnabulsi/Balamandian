@@ -10,6 +10,7 @@ import '../../auth/view_models/auth_ui_controller.dart';
 import '../../core/themes/startup_tokens.dart';
 import '../../core/ui/brand.dart';
 import '../../core/ui/form_message.dart';
+import 'campus_tour_artwork.dart';
 import 'startup_frame.dart';
 
 class StartupNavigation extends InheritedWidget {
@@ -80,15 +81,13 @@ class _StartupFlowState extends State<StartupFlow>
     super.didChangeDependencies();
     if (!_precached) {
       _precached = true;
-      for (final name in [
-        'onboarding-main-campus',
-        'onboarding-community-fair',
-        'onboarding-library-evening',
-        'campus-assistant-robot',
+      for (final asset in [
+        CampusTourArtwork.photo,
+        StartupAssets.image('onboarding-community-fair'),
+        StartupAssets.image('onboarding-library-evening'),
+        StartupAssets.image('uob-logo'),
       ]) {
-        unawaited(
-          precacheImage(AssetImage(StartupAssets.image(name)), context),
-        );
+        unawaited(precacheImage(AssetImage(asset), context));
       }
     }
     if (_moving && _reduced && _wipe.isAnimating) _wipe.stop(canceled: false);

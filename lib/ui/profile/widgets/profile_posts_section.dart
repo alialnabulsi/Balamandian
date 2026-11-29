@@ -3,35 +3,54 @@ import 'package:flutter/material.dart';
 import '../../core/ui/illustrations/campus_line_art.dart';
 
 /// Community can supply a real grid/count without changing the profile layout.
-class ProfilePostsSection extends StatelessWidget {
+class ProfilePostsSection extends StatefulWidget {
   const ProfilePostsSection({
     super.key,
     this.grid,
+    this.gridBuilder,
     this.count = 0,
     this.isSelf = true,
   });
   final Widget? grid;
+  final Widget Function(String collection)? gridBuilder;
   final int count;
   final bool isSelf;
   @override
+  State<ProfilePostsSection> createState() => _ProfilePostsSectionState();
+}
+
+class _ProfilePostsSectionState extends State<ProfilePostsSection> {
+  String _collection = 'posts';
+
+  @override
+  void didUpdateWidget(ProfilePostsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.isSelf) _collection = 'posts';
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final sections = widget.isSelf && widget.gridBuilder != null
+        ? const ['Posts', 'Saved', 'Archive']
+        : const ['Posts'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(
-              Icons.grid_view_rounded,
-              size: 20,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 9),
-            Text('Posts', style: theme.textTheme.titleMedium),
-          ],
+        DefaultTabController(
+          length: sections.length,
+          child: TabBar(
+            onTap: (index) =>
+                setState(() => _collection = sections[index].toLowerCase()),
+            tabs: [for (final section in sections) Tab(text: section)],
+          ),
         ),
-        const Divider(height: 24),
-        if (grid != null) grid! else const ProfilePostsEmptyState(),
+        const SizedBox(height: 6),
+        if (widget.gridBuilder != null)
+          widget.gridBuilder!(_collection)
+        else if (widget.grid != null)
+          widget.grid!
+        else
+          const ProfilePostsEmptyState(),
       ],
     );
   }

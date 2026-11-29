@@ -11,9 +11,11 @@ class QuickAction {
     required this.label,
     required this.icon,
     required this.onSelected,
+    this.shortLabel,
   });
 
   final String label;
+  final String? shortLabel;
   final IconData icon;
   final VoidCallback onSelected;
 }
@@ -26,7 +28,7 @@ class ExpandableQuickActions extends StatefulWidget {
     required this.actions,
     this.navigationId,
     this.tooltip = 'Open quick actions',
-    this.icon = Icons.auto_awesome_outlined,
+    this.icon = Icons.school_outlined,
   }) : assert(actions.length == 3);
 
   final List<QuickAction> actions;
@@ -79,10 +81,11 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
     _route = route;
     setState(() => _open = true);
     final selected = await navigator.push(route);
-    if (mounted) setState(() => _open = false);
+
     // Let the fan finish collapsing before changing destinations.
     await route.completed;
     if (_route == route) _route = null;
+    if (mounted) setState(() => _open = false);
     if (mounted) selected?.onSelected();
   }
 
@@ -166,7 +169,7 @@ class _QuickActionsFan extends StatelessWidget {
           );
           final desiredSize = math.max(
             72.0,
-            48 + MediaQuery.textScalerOf(context).scale(16),
+            48 + MediaQuery.textScalerOf(context).scale(24),
           );
           final diameter = math.min(
             desiredSize,
@@ -203,7 +206,7 @@ class _QuickActionsFan extends StatelessWidget {
                       offset: offsets[index],
                       child: AppQuickAction(
                         tooltip: actions[index].label,
-                        label: actions[index].label,
+                        label: actions[index].shortLabel ?? actions[index].label,
                         icon: actions[index].icon,
                         diameter: diameter,
                         onPressed: () => onSelect(actions[index]),

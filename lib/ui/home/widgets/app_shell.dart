@@ -190,8 +190,7 @@ class _AppShellState extends State<AppShell> {
               floatingActionButton:
                   widget.location == '/map' ||
                       (widget.communityEnabled &&
-                          widget.location == '/settings') ||
-                      (widget.communityEnabled && widget.location == '/')
+                          widget.location == '/settings')
                   ? null
                   : ExpandableQuickActions(
                       navigationId: widget.location,
@@ -202,8 +201,15 @@ class _AppShellState extends State<AppShell> {
                           ShellDestination.tools,
                         ])
                           QuickAction(
-                            label: destination.label,
-                            icon: destination.icon,
+                            shortLabel: destination.label,
+                            label: switch (destination) {
+                              ShellDestination.guide => 'University Guide',
+                              ShellDestination.ai => 'AI Assistant',
+                              _ => 'Academic tools',
+                            },
+                            icon: destination == ShellDestination.ai
+                                ? Icons.chat_bubble_outline_rounded
+                                : destination.icon,
                             onSelected: () => _select(destination),
                           ),
                       ],

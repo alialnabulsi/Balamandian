@@ -29,7 +29,7 @@ Future<void> captureProfile(
               .toImage();
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
-      final file = File('build/profile-verification/$name.png');
+      final file = File('build/refinements-batch-4/after/$name.png');
       await file.parent.create(recursive: true);
       await file.writeAsBytes(png!.buffer.asUint8List());
     });

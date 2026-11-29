@@ -18,10 +18,8 @@ class SplashScreen extends StatefulWidget {
     this.nextDestination = StartupDestination.campus,
     this.nextPath,
     this.onAnimationCompleted,
-    this.nativeHandoff = true,
   });
   final bool hold;
-  final bool nativeHandoff;
   final String? nextPath;
   final VoidCallback? onAnimationCompleted;
   // A future startup policy can select entry here without changing the view.
@@ -67,9 +65,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _prepare() async {
-    final nativeLayout = widget.nativeHandoff
-        ? NativeSplashHandoff.prepare()
-        : Future<Rect?>.value();
+    final nativeLayout = NativeSplashHandoff.prepare();
     await precacheImage(const AssetImage(SplashLoadingLogo.asset), context);
     final layout = await nativeLayout;
     if (mounted) {
@@ -77,7 +73,7 @@ class _SplashScreenState extends State<SplashScreen>
       // Submit the stable, matching logo before asking Android to uncover it.
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (widget.nativeHandoff) await NativeSplashHandoff.reveal();
+    await NativeSplashHandoff.reveal();
     if (!mounted) return;
     setState(() => _revealed = true);
     _syncMotion();
@@ -220,6 +216,7 @@ class _SplashScreenState extends State<SplashScreen>
                       progress: _motion(_title),
                       child: Text(
                         'Balamandian',
+                        textAlign: TextAlign.center,
                         style: StartupTokens.text(
                           (width * .09).clamp(32, 42),
                           (width * .09).clamp(32, 42) * 1.15,
@@ -234,6 +231,7 @@ class _SplashScreenState extends State<SplashScreen>
                       progress: _motion(_subtitle),
                       child: Text(
                         'Your campus, connected.',
+                        textAlign: TextAlign.center,
                         style: StartupTokens.text(
                           17,
                           25,

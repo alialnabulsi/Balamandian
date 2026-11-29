@@ -10,7 +10,9 @@ import '../../core/ui/brand.dart';
 import '../../core/ui/copy_entrance.dart';
 import '../../core/ui/decorative_art.dart';
 import 'startup_flow.dart';
-import 'tour_artwork.dart';
+import 'assistant_artwork.dart';
+import 'campus_tour_artwork.dart';
+import 'community_tour_artwork.dart';
 import 'tour_copy.dart';
 import 'tour_progress.dart';
 
@@ -76,7 +78,7 @@ class TourScreen extends StatelessWidget {
                         ? 270.0
                         : short
                         ? 310.0
-                        : (h * .45).clamp(300.0, 416.0))
+                        : (h * .43).clamp(300.0, 400.0))
                   : (tiny
                         ? 245.0
                         : narrow
@@ -146,13 +148,27 @@ class TourScreen extends StatelessWidget {
                                       : () => nav.navigate(
                                           StartupDestination.gettingStarted,
                                         ),
+                                  style: index == 2
+                                      ? TextButton.styleFrom(
+                                          foregroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              StartupTokens.radius,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
                                   child: Text(
                                     'Skip',
                                     style: StartupTokens.text(
                                       14,
                                       20,
                                       weight: FontWeight.w600,
-                                      color: StartupPalette.of(context).muted,
+                                      color: index == 2
+                                          ? null
+                                          : StartupPalette.of(context).muted,
                                     ),
                                   ),
                                 ),
@@ -173,7 +189,7 @@ class TourScreen extends StatelessWidget {
                               children: [
                                 Padding(
                                   padding: EdgeInsets.fromLTRB(
-                                    index == 0 ? 0 : gutter - 8,
+                                    index == 0 ? 0 : gutter,
                                     index == 0
                                         ? 8
                                         : tiny
@@ -181,20 +197,23 @@ class TourScreen extends StatelessWidget {
                                         : short
                                         ? 8
                                         : 20,
-                                    index == 0 ? 0 : gutter - 8,
+                                    index == 0 ? 0 : gutter,
                                     index == 0
                                         ? 8
                                         : short
                                         ? 6
                                         : 16,
                                   ),
-                                  child: TourArtwork(
-                                    index: index,
-                                    width: index == 0 ? w : w - 2 * gutter + 16,
-                                    height: artHeight,
-                                    compact: narrow || short,
-                                    tiny: tiny,
-                                  ),
+                                  child: switch (index) {
+                                    0 => CampusTourArtwork(height: artHeight),
+                                    1 => CommunityTourArtwork(
+                                      height: artHeight,
+                                    ),
+                                    _ => AssistantArtwork(
+                                      compact: narrow || short,
+                                      tiny: tiny,
+                                    ),
+                                  },
                                 ),
                                 Padding(
                                   padding: EdgeInsets.fromLTRB(
@@ -235,6 +254,7 @@ class TourScreen extends StatelessWidget {
                                       ? 'Get started'
                                       : 'Continue',
                                   onPressed: nav.busy ? null : next,
+                                  radius: index == 2 ? 8 : StartupTokens.radius,
                                   background: index == 0
                                       ? StartupTokens.yellow
                                       : index == 1
