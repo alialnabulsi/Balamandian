@@ -14,7 +14,7 @@ class AppQuickAction extends StatelessWidget {
     this.autofocus = false,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String tooltip;
   final String? label;
   final VoidCallback onPressed;
@@ -56,7 +56,10 @@ class AppQuickAction extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: foreground, size: 24),
+                    IconTheme.merge(
+                      data: IconThemeData(color: foreground, size: 24),
+                      child: icon,
+                    ),
                     if (label != null) ...[
                       const SizedBox(height: 3),
                       Flexible(

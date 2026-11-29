@@ -156,9 +156,9 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
   void _imageReady(CommunityEntry story) {
     if (!mounted || _ready || _current?.id != story.id) return;
     _ready = true;
-    if (!story.isOwn && !story.seen) {
+    if (!story.seen) {
       unawaited(
-        widget.repository.recordStoryView(story.id).catchError((Object _) {}),
+        widget.repository.recordStoryView(story).catchError((Object _) {}),
       );
     }
     _syncPlayback();

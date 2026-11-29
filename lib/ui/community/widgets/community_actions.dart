@@ -5,6 +5,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
+import '../../core/themes/app_tokens.dart';
+import '../../core/themes/shell_tokens.dart';
 import '../../core/ui/form_message.dart';
 import '../../messaging/widgets/messaging_scope.dart';
 
@@ -50,24 +52,41 @@ Future<T?> communityMenu<T>(
 
 class CommunityCreateMenu extends StatelessWidget {
   const CommunityCreateMenu({super.key});
+
   @override
-  Widget build(BuildContext context) => const CommunityMenuBody(
-    title: 'Create',
-    children: [
-      CommunityMenuOption(
-        'Create post',
-        Icons.collections_outlined,
-        'post',
-        subtitle: 'Up to six photos',
-      ),
-      CommunityMenuOption(
-        'Create story',
-        Icons.auto_awesome_outlined,
-        'story',
-        subtitle: 'A photo for 24 hours',
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final style = IconButton.styleFrom(
+      fixedSize: const Size.square(ShellTokens.actionSize),
+      backgroundColor: colors.primaryContainer,
+      foregroundColor: colors.primary,
+    );
+    return CommunityMenuBody(
+      title: 'Create',
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: AppTokens.space * 2,
+          children: [
+            IconButton.filledTonal(
+              style: style,
+              iconSize: 26,
+              tooltip: 'Create post',
+              icon: const Icon(Icons.post_add_rounded),
+              onPressed: () => Navigator.pop(context, 'post'),
+            ),
+            IconButton.filledTonal(
+              style: style,
+              iconSize: 26,
+              tooltip: 'Create story',
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              onPressed: () => Navigator.pop(context, 'story'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class CommunityMenuBody extends StatelessWidget {

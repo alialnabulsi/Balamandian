@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../themes/app_tokens.dart';
 import '../../themes/shell_tokens.dart';
 import 'app_quick_action.dart';
 
@@ -42,6 +43,7 @@ class ExpandableQuickActions extends StatefulWidget {
 
 class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
   final _anchorKey = GlobalKey();
+  final _anchorLink = LayerLink();
   RawDialogRoute<QuickAction>? _route;
   NavigatorState? _navigator;
   bool _open = false;
@@ -60,6 +62,10 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
             .accessibilityFeatures
             .reduceMotion;
     final navigator = Navigator.of(context, rootNavigator: true);
+    void dismiss([QuickAction? action]) {
+      if (_route?.isCurrent == true) navigator.pop(action);
+    }
+
     final route = RawDialogRoute<QuickAction>(
       settings: const RouteSettings(name: 'quick-actions'),
       barrierDismissible: true,
@@ -69,10 +75,12 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
       traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
       pageBuilder: (context, animation, secondary) => _QuickActionsFan(
         actions: widget.actions,
+        anchorLink: _anchorLink,
+        closedIcon: widget.icon,
         insets: insets,
         animation: animation,
-        onClose: () => navigator.pop(),
-        onSelect: (action) => navigator.pop(action),
+        onClose: dismiss,
+        onSelect: dismiss,
       ),
       // Each fan action animates independently rather than fading the whole page.
       transitionBuilder: (context, animation, secondary, child) => child,
@@ -112,19 +120,22 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
   }
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    excluding: _open,
-    child: IgnorePointer(
-      ignoring: _open,
-      child: Opacity(
-        opacity: _open ? 0 : 1,
-        child: AppQuickAction(
-          key: _anchorKey,
-          icon: widget.icon,
-          tooltip: widget.tooltip,
-          onPressed: _expand,
-          diameter: ShellTokens.actionSize,
-          primary: true,
+  Widget build(BuildContext context) => CompositedTransformTarget(
+    key: _anchorKey,
+    link: _anchorLink,
+    child: ExcludeSemantics(
+      excluding: _open,
+      child: IgnorePointer(
+        ignoring: _open,
+        child: Opacity(
+          opacity: _open ? 0 : 1,
+          child: AppQuickAction(
+            icon: Icon(widget.icon),
+            tooltip: widget.tooltip,
+            onPressed: _expand,
+            diameter: ShellTokens.actionSize,
+            primary: true,
+          ),
         ),
       ),
     ),
@@ -134,6 +145,8 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
 class _QuickActionsFan extends StatelessWidget {
   const _QuickActionsFan({
     required this.actions,
+    required this.anchorLink,
+    required this.closedIcon,
     required this.insets,
     required this.animation,
     required this.onClose,
@@ -141,6 +154,8 @@ class _QuickActionsFan extends StatelessWidget {
   });
 
   final List<QuickAction> actions;
+  final LayerLink anchorLink;
+  final IconData closedIcon;
   final Offset insets;
   final Animation<double> animation;
   final VoidCallback onClose;
@@ -156,16 +171,18 @@ class _QuickActionsFan extends StatelessWidget {
       explicitChildNodes: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          const gap = 12.0;
+          const edge = AppTokens.space;
           final safe = Rect.fromLTRB(
-            padding.left + 12,
-            padding.top + 12,
-            constraints.maxWidth - padding.right - 12,
+            padding.left + edge,
+            padding.top + edge,
+            constraints.maxWidth - padding.right - edge,
             constraints.maxHeight -
                 math.max(
                   padding.bottom,
                   MediaQuery.viewInsetsOf(context).bottom,
                 ) -
-                12,
+                edge,
           );
           final desiredSize = math.max(
             72.0,
@@ -173,60 +190,74 @@ class _QuickActionsFan extends StatelessWidget {
           );
           final diameter = math.min(
             desiredSize,
-            math.min((safe.width - 12) / 2, (safe.height - 12) / 2),
+            math.min((safe.width - gap) / 2, (safe.height - gap) / 2),
           );
-          final step = diameter + 12;
+          final step = diameter + gap;
           final half = diameter / 2;
-          final origin = Offset(
-            (constraints.maxWidth - insets.dx).clamp(
-              safe.left + step + half,
-              safe.right - half,
-            ),
-            (constraints.maxHeight - insets.dy).clamp(
-              safe.top + step + half,
-              safe.bottom - half,
-            ),
+          final anchor = Offset(
+            constraints.maxWidth - insets.dx,
+            constraints.maxHeight - insets.dy,
+          );
+          final fanOrigin = Offset(
+            anchor.dx.clamp(safe.left + step + half, safe.right - half),
+            anchor.dy.clamp(safe.top + step + half, safe.bottom - half),
           );
           final offsets = [
             Offset(-step, -step),
             Offset(0, -step),
             Offset(-step, 0),
           ];
-          return AnimatedBuilder(
-            animation: animation,
-            builder: (context, child) => Stack(
-              children: [
-                for (var index = 0; index < actions.length; index++)
-                  Positioned(
-                    left: origin.dx - half,
-                    top: origin.dy - half,
-                    child: _AnimatedQuickAction(
-                      animation: animation,
-                      index: index,
-                      offset: offsets[index],
-                      child: AppQuickAction(
-                        tooltip: actions[index].label,
-                        label: actions[index].shortLabel ?? actions[index].label,
-                        icon: actions[index].icon,
-                        diameter: diameter,
-                        onPressed: () => onSelect(actions[index]),
-                      ),
+          return Stack(
+            children: [
+              for (var index = 0; index < actions.length; index++)
+                Positioned(
+                  left: anchor.dx - half,
+                  top: anchor.dy - half,
+                  child: _AnimatedQuickAction(
+                    animation: animation,
+                    index: index,
+                    offset: fanOrigin + offsets[index] - anchor,
+                    child: AppQuickAction(
+                      tooltip: actions[index].label,
+                      label: actions[index].shortLabel ?? actions[index].label,
+                      icon: Icon(actions[index].icon),
+                      diameter: diameter,
+                      onPressed: () => onSelect(actions[index]),
                     ),
                   ),
-                Positioned(
-                  left: origin.dx - ShellTokens.actionSize / 2,
-                  top: origin.dy - ShellTokens.actionSize / 2,
-                  child: AppQuickAction(
-                    icon: Icons.close_rounded,
-                    tooltip: 'Close quick actions',
-                    onPressed: onClose,
-                    primary: true,
-                    autofocus: true,
-                    diameter: ShellTokens.actionSize,
+                ),
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: CompositedTransformFollower(
+                    link: anchorLink,
+                    showWhenUnlinked: false,
+                    targetAnchor: Alignment.center,
+                    followerAnchor: Alignment.center,
+                    child: AppQuickAction(
+                      icon: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          FadeTransition(
+                            opacity: ReverseAnimation(animation),
+                            child: Icon(closedIcon),
+                          ),
+                          FadeTransition(
+                            opacity: animation,
+                            child: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                      tooltip: 'Close quick actions',
+                      onPressed: onClose,
+                      primary: true,
+                      autofocus: true,
+                      diameter: ShellTokens.actionSize,
+                    ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       ),
@@ -248,25 +279,29 @@ class _AnimatedQuickAction extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final progress = Interval(
-      index * .08,
-      .84 + index * .08,
-      curve: Curves.easeOutCubic,
-    ).transform(animation.value);
-    return Transform.translate(
-      offset: offset * progress,
-      child: ExcludeSemantics(
-        excluding: progress < .95,
-        child: IgnorePointer(
-          ignoring:
-              progress < .95 || animation.status == AnimationStatus.reverse,
-          child: Opacity(
-            opacity: progress,
-            child: Transform.scale(scale: .65 + .35 * progress, child: child),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: animation,
+    child: child,
+    builder: (context, child) {
+      final progress = Interval(
+        index * .08,
+        .84 + index * .08,
+        curve: Curves.easeOutCubic,
+      ).transform(animation.value);
+      return Transform.translate(
+        offset: offset * progress,
+        child: ExcludeSemantics(
+          excluding: progress < .95,
+          child: IgnorePointer(
+            ignoring:
+                progress < .95 || animation.status == AnimationStatus.reverse,
+            child: Opacity(
+              opacity: progress,
+              child: Transform.scale(scale: .65 + .35 * progress, child: child),
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }

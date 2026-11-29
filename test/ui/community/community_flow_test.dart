@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -7,6 +7,8 @@ import 'package:balamandian/app.dart';
 import 'package:balamandian/data/repositories/community_repository.dart';
 import 'package:balamandian/data/repositories/messaging_repository.dart';
 import 'package:balamandian/data/services/community_api_service.dart';
+import 'package:balamandian/data/services/own_story_view_store.dart';
+import 'package:balamandian/ui/community/widgets/community_actions.dart';
 import 'package:balamandian/ui/community/widgets/community_composer.dart';
 import 'package:balamandian/ui/community/widgets/community_entry_screen.dart';
 import 'package:balamandian/ui/community/widgets/community_post_card.dart';
@@ -15,6 +17,7 @@ import 'package:balamandian/ui/community/widgets/story_viewer_chrome.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -30,6 +33,7 @@ const _postId = '33333333-3333-4333-8333-333333333333';
 const _storyId = '44444444-4444-4444-8444-444444444444';
 const _secondStoryId = '47474747-4747-4747-8747-474747474747';
 const _ownStoryId = '48484848-4848-4848-8848-484848484848';
+const _newOwnStoryId = '49494949-4949-4949-8949-494949494949';
 const _nextPostId = '46464646-4646-4646-8646-464646464646';
 const _mediaId = '55555555-5555-4555-8555-555555555555';
 const _secondMediaId = '66666666-6666-4666-8666-666666666666';
@@ -40,6 +44,7 @@ class _Fixture {
   bool liked = false, failLike = false, stories = true, multiplePhotos = false;
   bool offline = false, saved = false, paginate = false, ownStory = false;
   bool multipleStories = false, failComment = false, failStoryReply = false;
+  bool newOwnStory = false;
   Completer<void>? commentGate;
   int likeRequests = 0, saveRequests = 0, reportRequests = 0;
   final storyLikes = <String>{}, storyViews = <String>{};
@@ -60,7 +65,7 @@ class _Fixture {
         : id == _nextPostId
         ? 'After class at the library.'
         : 'A small campus moment worth keeping.',
-    'author': id == _ownStoryId
+    'author': id == _ownStoryId || id == _newOwnStoryId
         ? profileJson()
         : profileJson(id: otherId, own: false),
     'createdAt': DateTime.now()
@@ -74,7 +79,7 @@ class _Fixture {
       if (!story && multiplePhotos)
         {'id': _secondMediaId, 'width': 750, 'height': 1100},
     ],
-    'isOwn': id == _ownStoryId,
+    'isOwn': id == _ownStoryId || id == _newOwnStoryId,
     'liked': story ? storyLikes.contains(id ?? _storyId) : liked,
     'saved': !story && saved,
     'seen': story && storyViews.contains(id ?? _storyId),
@@ -106,6 +111,7 @@ class _Fixture {
         });
       case 'stories':
         return json([
+          if (newOwnStory) entry(story: true, id: _newOwnStoryId),
           if (ownStory) entry(story: true, id: _ownStoryId),
           if (stories && multipleStories)
             entry(story: true, id: _secondStoryId),
@@ -333,7 +339,13 @@ Future<_Fixture> _app(
   return fixture;
 }
 
-Future<void> _capture(WidgetTester tester, String name) async {
+const _refinementCaptures = 'build/story-assistant-create';
+
+Future<void> _capture(
+  WidgetTester tester,
+  String name, {
+  String directory = 'build/refinements-batch-3/after',
+}) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(const ValueKey('community-capture')),
   );
@@ -343,7 +355,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!
           .buffer
           .asUint8List();
-      final file = File('build/refinements-batch-3/after/$name.png');
+      final file = File('$directory/$name.png');
       await file.parent.create(recursive: true);
       await file.writeAsBytes(bytes);
       image.dispose();
@@ -353,6 +365,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
 
 void main() {
   setUpAll(loadHomeFonts);
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets(
     'owner content tabs share one row and load their existing endpoints',
     (tester) async {
@@ -415,11 +428,45 @@ void main() {
         await _capture(tester, 'comments-$theme');
         await tester.tap(find.byTooltip('Close comments'));
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(0);
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Create'));
         await tester.pumpAndSettle();
-        expect(find.text('Create post'), findsOneWidget);
-        await _capture(tester, 'create-$theme');
-        await tester.tap(find.text('Create story'));
+        final createMenu = find.byType(CommunityCreateMenu);
+        final post = find.byTooltip('Create post');
+        final story = find.byTooltip('Create story');
+        expect(
+          find.descendant(of: createMenu, matching: find.byType(IconButton)),
+          findsNWidgets(2),
+        );
+        expect(find.text('Create post'), findsNothing);
+        expect(find.text('Create story'), findsNothing);
+        final postBounds = tester.getRect(post);
+        final storyBounds = tester.getRect(story);
+        expect(postBounds.size, const Size.square(56));
+        expect(storyBounds.size, postBounds.size);
+        expect(storyBounds.center.dy, postBounds.center.dy);
+        expect(storyBounds.left, greaterThan(postBounds.right));
+        final createSemantics = tester.ensureSemantics();
+        await tester.pump();
+        expect(tester.getSemantics(post).tooltip, 'Create post');
+        expect(tester.getSemantics(story).tooltip, 'Create story');
+        createSemantics.dispose();
+        await _capture(tester, 'create-$theme', directory: _refinementCaptures);
+        if (!dark) {
+          await tester.tap(post);
+          await tester.pumpAndSettle();
+          expect(find.text('Add photos'), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Create'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(story);
         await tester.pumpAndSettle();
         expect(find.byType(CommunityComposer), findsOneWidget);
         expect(find.text('Choose a story photo'), findsOneWidget);
@@ -429,6 +476,29 @@ void main() {
       },
     );
   }
+
+  testWidgets('Create sheet slides in and out and dismisses without routing', (
+    tester,
+  ) async {
+    await _app(tester, motion: true);
+    final menu = find.byType(CommunityCreateMenu);
+    await tester.tap(find.byTooltip('Create'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final opening = tester.getTopLeft(menu).dy;
+    await tester.pumpAndSettle();
+    final expanded = tester.getTopLeft(menu).dy;
+    expect(opening, greaterThan(expanded));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(tester.getTopLeft(menu).dy, greaterThan(expanded));
+    await tester.pumpAndSettle();
+    expect(menu, findsNothing);
+    expect(find.byType(CommunityComposer), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('two-times text, unified pagination and own story creation', (
     tester,
   ) async {
@@ -720,6 +790,104 @@ void main() {
   );
 
   testWidgets(
+    'Story borders follow persisted receipts for every active story',
+    (tester) async {
+      final fixture = await _app(tester, ownStory: true, multipleStories: true);
+      final semantics = tester.ensureSemantics();
+      final own = find.byType(StoryTile).first;
+      final other = find.byType(StoryTile).last;
+      final bounds = [tester.getRect(own), tester.getRect(other)];
+      final colors = Theme.of(tester.element(own)).colorScheme;
+
+      RoundedRectangleBorder outline(Finder tile) =>
+          tester
+                  .widget<Material>(
+                    find
+                        .descendant(of: tile, matching: find.byType(Material))
+                        .first,
+                  )
+                  .shape!
+              as RoundedRectangleBorder;
+
+      void expectBorders(Color ownColor, Color otherColor) {
+        expect(outline(own).side.color, ownColor);
+        expect(outline(other).side.color, otherColor);
+        expect(outline(own).borderRadius, outline(other).borderRadius);
+        expect([tester.getRect(own), tester.getRect(other)], bounds);
+      }
+
+      Future<void> closeStory() async {
+        await tester.tap(find.byTooltip('Close story'));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> loadStory() async {
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      expectBorders(colors.tertiary, colors.tertiary);
+      await _capture(
+        tester,
+        'stories-unviewed',
+        directory: _refinementCaptures,
+      );
+      await tester.tap(find.bySemanticsLabel('Your story, unseen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View story'));
+      await loadStory();
+      await closeStory();
+      expectBorders(colors.outlineVariant, colors.tertiary);
+      expect(find.bySemanticsLabel('Your story, viewed'), findsOneWidget);
+      final receipts = OwnStoryViewStore();
+      expect(await receipts.viewedIds(ownId), {_ownStoryId});
+      expect(await receipts.viewedIds(otherId), isEmpty);
+      expect(fixture.storyViews, isEmpty);
+
+      await tester.tap(find.bySemanticsLabel('Maya Haddad, unseen'));
+      await loadStory();
+      await closeStory();
+      expect(fixture.storyViews, {_storyId});
+      expectBorders(colors.outlineVariant, colors.tertiary);
+      await tester.tap(find.bySemanticsLabel('Maya Haddad, unseen'));
+      await loadStory();
+      await closeStory();
+      expect(fixture.storyViews, {_storyId, _secondStoryId});
+      expectBorders(colors.outlineVariant, colors.outlineVariant);
+      await _capture(tester, 'stories-viewed', directory: _refinementCaptures);
+
+      fixture.newOwnStory = true;
+      await tester
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator).first)
+          .onRefresh();
+      await tester.pumpAndSettle();
+      expectBorders(colors.tertiary, colors.outlineVariant);
+      await _capture(
+        tester,
+        'stories-new-after-viewing',
+        directory: _refinementCaptures,
+      );
+      await _capture(
+        tester,
+        'assistant-collapsed',
+        directory: _refinementCaptures,
+      );
+      await tester.tap(find.byTooltip('Open quick actions'));
+      await tester.pumpAndSettle();
+      await _capture(
+        tester,
+        'assistant-expanded',
+        directory: _refinementCaptures,
+      );
+      semantics.dispose();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'holding a story pauses progress and edge taps work in both directions',
     (tester) async {
       final fixture = await _app(tester, multipleStories: true, motion: true);
@@ -788,7 +956,7 @@ void main() {
       final fixture = await _app(tester, ownStory: true);
       final semantics = tester.ensureSemantics();
 
-      await tester.tap(find.bySemanticsLabel('Your story'));
+      await tester.tap(find.bySemanticsLabel('Your story, unseen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('View story'));
       await tester.pumpAndSettle();

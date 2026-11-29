@@ -197,8 +197,7 @@ class CommunityStories extends StatelessWidget {
             repository: repository,
             entry: stories.firstOrNull,
             own: index == 0,
-
-            unseen: index != 0 && stories.any((v) => !v.seen),
+            unseen: stories.any((story) => !story.seen),
             onTap: () => _open(context, stories, own: index == 0),
           );
         },
@@ -230,13 +229,9 @@ class StoryTile extends StatelessWidget {
       button: true,
       onTap: onTap,
       excludeSemantics: true,
-      label: own && entry == null
+      label: entry == null
           ? 'Add your story'
-          : '$name${own
-                ? ''
-                : unseen
-                ? ', unseen'
-                : ', viewed'}',
+          : '$name, ${unseen ? 'unseen' : 'viewed'}',
       child: SizedBox(
         width: 86,
         child: Material(
@@ -248,9 +243,10 @@ class StoryTile extends StatelessWidget {
               bottomLeft: Radius.circular(12),
               bottomRight: Radius.circular(18),
             ),
-            side: entry == null
-                ? BorderSide(color: colors.outlineVariant)
-                : BorderSide.none,
+            side: BorderSide(
+              color: unseen ? colors.tertiary : colors.outlineVariant,
+              width: unseen ? 2 : 1,
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -300,19 +296,6 @@ class StoryTile extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ),
-                ),
-              if (!own)
-                Positioned(
-                  top: 9,
-                  right: 8,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: unseen ? colors.tertiary : Colors.grey.shade400,
-                      border: Border.all(color: Colors.black45),
-                    ),
-                    child: const SizedBox.square(dimension: 11),
                   ),
                 ),
               if (entry != null)

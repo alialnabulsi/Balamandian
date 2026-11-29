@@ -233,9 +233,14 @@ void main() {
     'Quick actions form the fan and dismiss with outside, close or back',
     (tester) async {
       await pumpHome(tester, reduced: false);
+      final launcher = quick('Open quick actions');
+      final closeButton = quick('Close quick actions');
+      final launcherBounds = tester.getRect(launcher);
       await tester.tap(quick('Open quick actions'));
       await tester.pump();
+      expect(tester.getRect(closeButton), launcherBounds);
       await tester.pump(const Duration(milliseconds: 140));
+      expect(tester.getRect(closeButton), launcherBounds);
       // Expansion is in progress, rather than jumping directly to its endpoint.
       final guideOpacity = tester
           .widget<Opacity>(
@@ -249,7 +254,8 @@ void main() {
       final guide = tester.getCenter(quick('Guide'));
       final ai = tester.getCenter(quick('AI'));
       final tools = tester.getCenter(quick('Tools'));
-      final close = tester.getCenter(quick('Close quick actions'));
+      final close = tester.getCenter(closeButton);
+      expect(tester.getRect(closeButton), launcherBounds);
       expect(guide.dx, lessThan(ai.dx));
       expect(guide.dy, closeTo(ai.dy, .1));
       expect(tools.dx, closeTo(guide.dx, .1));
@@ -261,8 +267,12 @@ void main() {
       expect(quick('Guide'), findsNothing);
       await tester.tap(quick('Open quick actions'));
       await tester.pumpAndSettle();
-      await tester.tap(quick('Close quick actions'));
+      await tester.tap(closeButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 140));
+      expect(tester.getRect(closeButton), launcherBounds);
       await tester.pumpAndSettle();
+      expect(tester.getRect(launcher), launcherBounds);
       expect(quick('Guide'), findsNothing);
       await tester.tap(quick('Open quick actions'));
       await tester.pumpAndSettle();
@@ -279,8 +289,11 @@ void main() {
     (tester) async {
       await pumpHome(tester);
       for (final label in ['Guide', 'AI', 'Tools']) {
-        await tester.tap(quick('Open quick actions'));
+        final launcher = quick('Open quick actions');
+        final launcherBounds = tester.getRect(launcher);
+        await tester.tap(launcher);
         await tester.pumpAndSettle();
+        expect(tester.getRect(quick('Close quick actions')), launcherBounds);
         await tester.tap(quick(label));
         await tester.pumpAndSettle();
         expect(quick(label), findsNothing);
