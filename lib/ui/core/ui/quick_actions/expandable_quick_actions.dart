@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../themes/shell_tokens.dart';
 import 'app_quick_action.dart';
-import 'quick_actions_panel.dart';
 
 @immutable
 class QuickAction {
@@ -12,9 +11,11 @@ class QuickAction {
     required this.label,
     required this.icon,
     required this.onSelected,
+    this.shortLabel,
   });
 
   final String label;
+  final String? shortLabel;
   final IconData icon;
   final VoidCallback onSelected;
 }
@@ -27,15 +28,13 @@ class ExpandableQuickActions extends StatefulWidget {
     required this.actions,
     this.navigationId,
     this.tooltip = 'Open quick actions',
-    this.icon = Icons.auto_awesome_outlined,
-    this.usePanel = false,
+    this.icon = Icons.school_outlined,
   }) : assert(actions.length == 3);
 
   final List<QuickAction> actions;
   final Object? navigationId;
   final String tooltip;
   final IconData icon;
-  final bool usePanel;
 
   @override
   State<ExpandableQuickActions> createState() => _ExpandableQuickActionsState();
@@ -68,27 +67,13 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .12),
       transitionDuration: reduced ? Duration.zero : ShellTokens.menuDuration,
       traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-      pageBuilder: (context, animation, secondary) => widget.usePanel
-          ? QuickActionsPanel(
-              insets: insets,
-              animation: animation,
-              onClose: () => navigator.pop(),
-              children: [
-                for (final action in widget.actions)
-                  ListTile(
-                    leading: Icon(action.icon),
-                    title: Text(action.label),
-                    onTap: () => navigator.pop(action),
-                  ),
-              ],
-            )
-          : _QuickActionsFan(
-              actions: widget.actions,
-              insets: insets,
-              animation: animation,
-              onClose: () => navigator.pop(),
-              onSelect: (action) => navigator.pop(action),
-            ),
+      pageBuilder: (context, animation, secondary) => _QuickActionsFan(
+        actions: widget.actions,
+        insets: insets,
+        animation: animation,
+        onClose: () => navigator.pop(),
+        onSelect: (action) => navigator.pop(action),
+      ),
       // Each fan action animates independently rather than fading the whole page.
       transitionBuilder: (context, animation, secondary, child) => child,
     );
@@ -96,10 +81,11 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
     _route = route;
     setState(() => _open = true);
     final selected = await navigator.push(route);
-    if (mounted) setState(() => _open = false);
+
     // Let the fan finish collapsing before changing destinations.
     await route.completed;
     if (_route == route) _route = null;
+    if (mounted) setState(() => _open = false);
     if (mounted) selected?.onSelected();
   }
 
@@ -183,7 +169,7 @@ class _QuickActionsFan extends StatelessWidget {
           );
           final desiredSize = math.max(
             72.0,
-            48 + MediaQuery.textScalerOf(context).scale(16),
+            48 + MediaQuery.textScalerOf(context).scale(24),
           );
           final diameter = math.min(
             desiredSize,
@@ -220,7 +206,7 @@ class _QuickActionsFan extends StatelessWidget {
                       offset: offsets[index],
                       child: AppQuickAction(
                         tooltip: actions[index].label,
-                        label: actions[index].label,
+                        label: actions[index].shortLabel ?? actions[index].label,
                         icon: actions[index].icon,
                         diameter: diameter,
                         onPressed: () => onSelect(actions[index]),

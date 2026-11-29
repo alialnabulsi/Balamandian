@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -47,6 +47,7 @@ class _Fixture {
   final commentRequests = <String>[], storyReplyRequests = <String>[];
   final storyReplyBodies = <Map<String, dynamic>>[];
   final feedModes = <String>[];
+  final collections = <String>[];
   Map<String, Object?> entry({bool story = false, String? id}) => {
     'id': id ?? (story ? _storyId : _postId),
     'kind': story ? 'story' : 'post',
@@ -88,6 +89,12 @@ class _Fixture {
     final parts = request.url.pathSegments.skip(3).join('/');
     expect(request.headers['authorization'], startsWith('Bearer '));
     switch (parts) {
+      case 'profiles/$ownId/posts' || 'saved' || 'archive':
+        collections.add(parts);
+        return json({
+          'items': [entry()],
+          'next': null,
+        });
       case 'feed':
         if (offline) throw const SocketException('Fixture is offline');
         final mode = request.url.queryParameters['mode']!;
@@ -346,6 +353,32 @@ Future<void> _capture(WidgetTester tester, String name) async {
 
 void main() {
   setUpAll(loadHomeFonts);
+  testWidgets(
+    'owner content tabs share one row and load their existing endpoints',
+    (tester) async {
+      final fixture = await _app(tester, location: '/profile');
+      await _capture(tester, 'profile-own');
+      for (final (label, endpoint) in [
+        ('Saved', 'saved'),
+        ('Archive', 'archive'),
+        ('Posts', 'profiles/$ownId/posts'),
+      ]) {
+        final tab = find.widgetWithText(Tab, label);
+        await tester.ensureVisible(tab);
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        expect(fixture.collections.last, endpoint);
+        await _capture(tester, 'profile-$label');
+        expect(find.byType(Tab), findsNWidgets(3));
+      }
+      final router = GoRouter.of(tester.element(find.byType(Tab).first));
+      router.push('/members/$otherId');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Tab, 'Saved'), findsNothing);
+      expect(find.widgetWithText(Tab, 'Archive'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   for (final dark in [false, true]) {
     testWidgets(
       'community feed, creation and comment surfaces in ${dark ? 'dark' : 'light'} theme',
@@ -607,11 +640,11 @@ void main() {
           await _capture(tester, 'quick-actions-light');
           await tester.tap(find.byTooltip('Close quick actions').last);
           await tester.pumpAndSettle();
-          expect(find.text(label), findsNothing);
+          expect(find.byTooltip(label), findsNothing);
           await tester.tap(shortcut);
           await tester.pumpAndSettle();
         }
-        await tester.tap(find.text(label));
+        await tester.tap(find.byTooltip(label));
         await tester.pumpAndSettle();
         expect(router.routeInformationProvider.value.uri.path, path);
         router.go('/');

@@ -12,6 +12,7 @@ import 'package:balamandian/ui/profile/widgets/member_list_screen.dart';
 import 'package:balamandian/ui/profile/widgets/account_information_sheet.dart';
 import 'package:balamandian/ui/profile/widgets/profile_editor_form.dart';
 import 'package:balamandian/ui/profile/widgets/edit_profile_screen.dart';
+import 'package:balamandian/ui/profile/widgets/profile_actions.dart';
 import 'package:balamandian/ui/auth/view_models/profile_view_model.dart';
 import 'package:balamandian/domain/models/profile_models.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +25,58 @@ import '../../profile_network_support.dart';
 import '../../profile_test_support.dart';
 
 void main() {
+  testWidgets(
+    'profile actions distinguish outgoing following and pending requests',
+    (tester) async {
+      for (final state in [
+        (true, false, false),
+        (false, false, false),
+        (false, true, false),
+        (false, false, true),
+      ]) {
+        var messages = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appTheme,
+            home: Scaffold(
+              body: SizedBox(
+                width: 360,
+                child: ProfileActions(
+                  isSelf: state.$1,
+                  isFollowing: state.$2,
+                  requested: state.$3,
+                  pending: false,
+                  onEdit: () {},
+                  onFollow: () {},
+                  onShare: () {},
+                  onMessage: () => messages++,
+                ),
+              ),
+            ),
+          ),
+        );
+        final first = state.$1
+            ? 'Edit profile'
+            : state.$3
+            ? 'Requested'
+            : state.$2
+            ? 'Following'
+            : 'Follow';
+        final second = state.$1 ? 'Share profile' : 'Message';
+        expect(find.text(first), findsOneWidget);
+        expect(
+          tester.getSize(find.widgetWithText(FilledButton, second)).height,
+          greaterThanOrEqualTo(48),
+        );
+        if (!state.$1) {
+          await tester.tap(find.text('Message'));
+          expect(messages, 1);
+          expect(find.text('Share profile'), findsNothing);
+        }
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets(
     'reduced-motion skeleton announces once and schedules no continuous frames',
     (tester) async {

@@ -83,7 +83,15 @@ Finder shortcut(String label) => find.byWidgetPredicate(
   (widget) => widget is ToolShortcut && widget.label == label,
 );
 Finder quick(String label) => find.byWidgetPredicate(
-  (widget) => widget is AppQuickAction && widget.tooltip == label,
+  (widget) =>
+      widget is AppQuickAction &&
+      widget.tooltip ==
+          switch (label) {
+            'Guide' => 'University Guide',
+            'AI' => 'AI Assistant',
+            'Tools' => 'Academic tools',
+            _ => label,
+          },
 );
 GoRouter toolsRouter(WidgetTester tester) =>
     GoRouter.of(tester.element(find.byType(AppShell)));

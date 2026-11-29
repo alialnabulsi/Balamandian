@@ -266,10 +266,12 @@ class CommunityProfileGrid extends StatefulWidget {
     required this.userId,
     required this.own,
     required this.locked,
+    this.collection = 'posts',
   });
   final CommunityRepository repository;
   final String userId;
   final bool own, locked;
+  final String collection;
   @override
   State<CommunityProfileGrid> createState() => _CommunityProfileGridState();
 }
@@ -279,7 +281,9 @@ class _CommunityProfileGridState extends State<CommunityProfileGrid> {
   void _initialize() {
     model = CommunityFeedModel(
       widget.repository,
-      path: 'profiles/${widget.userId}/posts',
+      path: widget.own && widget.collection != 'posts'
+          ? widget.collection
+          : 'profiles/${widget.userId}/posts',
     );
     if (!widget.locked) unawaited(model.refresh());
   }
@@ -293,7 +297,10 @@ class _CommunityProfileGridState extends State<CommunityProfileGrid> {
   @override
   void didUpdateWidget(CommunityProfileGrid old) {
     super.didUpdateWidget(old);
-    if (old.userId != widget.userId || old.locked != widget.locked) {
+    if (old.userId != widget.userId ||
+        old.locked != widget.locked ||
+        old.collection != widget.collection ||
+        old.own != widget.own) {
       model.dispose();
       _initialize();
     }
@@ -321,10 +328,14 @@ class _CommunityProfileGridState extends State<CommunityProfileGrid> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.own) const CommunityCollectionLinks(),
           if (model.error != null)
             ContentState(
-              title: 'Posts unavailable',
+              title:
+                  '${widget.collection == 'saved'
+                      ? 'Saved posts'
+                      : widget.collection == 'archive'
+                      ? 'Archive'
+                      : 'Posts'} unavailable',
               message: 'Try reloading this profile.',
               onRetry: model.refresh,
               compact: true,
@@ -335,9 +346,17 @@ class _CommunityProfileGridState extends State<CommunityProfileGrid> {
               child: SkeletonImage(aspectRatio: 2.5),
             )
           else if (!showGrid)
-            const ContentState(
-              title: 'No posts yet',
-              message: 'New photos will appear here.',
+            ContentState(
+              title: widget.collection == 'saved'
+                  ? 'No saved posts'
+                  : widget.collection == 'archive'
+                  ? 'Your archive is empty'
+                  : 'No posts yet',
+              message: widget.collection == 'saved'
+                  ? 'Save a post to revisit it here.'
+                  : widget.collection == 'archive'
+                  ? 'Archived posts appear here until you restore or delete them.'
+                  : 'New photos will appear here.',
               icon: Icons.photo_library_outlined,
               compact: true,
             ),
@@ -399,34 +418,5 @@ class _CommunityProfileGridState extends State<CommunityProfileGrid> {
         ],
       );
     },
-  );
-}
-
-class CommunityCollectionLinks extends StatelessWidget {
-  const CommunityCollectionLinks({super.key});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Wrap(
-      spacing: 8,
-      children: [
-        for (final (label, icon, path) in [
-          ('Saved', Icons.bookmark_outline_rounded, '/community/saved'),
-          ('Archive', Icons.archive_outlined, '/community/archive'),
-        ])
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              backgroundColor: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerLow,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-            ),
-            onPressed: () => context.push(path),
-            icon: Icon(icon, size: 18),
-            label: Text(label),
-          ),
-      ],
-    ),
   );
 }

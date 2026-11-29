@@ -104,9 +104,9 @@ void main() {
       );
       await tester.tap(find.bySemanticsLabel('Open quick actions'));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Guide'), findsOneWidget);
-      expect(find.bySemanticsLabel('AI'), findsOneWidget);
-      expect(find.bySemanticsLabel('Tools'), findsOneWidget);
+      expect(find.bySemanticsLabel('University Guide'), findsOneWidget);
+      expect(find.bySemanticsLabel('AI Assistant'), findsOneWidget);
+      expect(find.bySemanticsLabel('Academic tools'), findsOneWidget);
       await tester.tap(
         find.byWidgetPredicate(
           (widget) =>

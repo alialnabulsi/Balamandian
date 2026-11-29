@@ -60,15 +60,13 @@ class AppQuickAction extends StatelessWidget {
                     if (label != null) ...[
                       const SizedBox(height: 3),
                       Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label!,
-                            maxLines: 1,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: foreground,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        child: Text(
+                          label!,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: foreground,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

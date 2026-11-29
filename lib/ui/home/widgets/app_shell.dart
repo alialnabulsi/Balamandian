@@ -108,7 +108,6 @@ class _AppShellState extends State<AppShell> {
           child: const SizedBox.expand(),
         );
       }
-      final homeShortcut = widget.communityEnabled && widget.location == '/';
       return PopScope(
         canPop: !widget.session.busy,
         child: Stack(
@@ -195,10 +194,6 @@ class _AppShellState extends State<AppShell> {
                   ? null
                   : ExpandableQuickActions(
                       navigationId: widget.location,
-                      usePanel: homeShortcut,
-                      icon: homeShortcut
-                          ? Icons.school_outlined
-                          : Icons.auto_awesome_outlined,
                       actions: [
                         for (final destination in [
                           ShellDestination.guide,
@@ -206,17 +201,13 @@ class _AppShellState extends State<AppShell> {
                           ShellDestination.tools,
                         ])
                           QuickAction(
-                            label: homeShortcut
-                                ? switch (destination) {
-                                    ShellDestination.guide =>
-                                      'University Guide',
-                                    ShellDestination.ai => 'AI Assistant',
-                                    _ => 'Academic tools',
-                                  }
-                                : destination.label,
-                            icon:
-                                homeShortcut &&
-                                    destination == ShellDestination.ai
+                            shortLabel: destination.label,
+                            label: switch (destination) {
+                              ShellDestination.guide => 'University Guide',
+                              ShellDestination.ai => 'AI Assistant',
+                              _ => 'Academic tools',
+                            },
+                            icon: destination == ShellDestination.ai
                                 ? Icons.chat_bubble_outline_rounded
                                 : destination.icon,
                             onSelected: () => _select(destination),

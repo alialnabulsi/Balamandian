@@ -79,7 +79,15 @@ Finder tab(String label) => find.byWidgetPredicate(
 );
 
 Finder quick(String label) => find.byWidgetPredicate(
-  (widget) => widget is AppQuickAction && widget.tooltip == label,
+  (widget) =>
+      widget is AppQuickAction &&
+      widget.tooltip ==
+          switch (label) {
+            'Guide' => 'University Guide',
+            'AI' => 'AI Assistant',
+            'Tools' => 'Academic tools',
+            _ => label,
+          },
 );
 
 GoRouter shellRouter(WidgetTester tester) =>
