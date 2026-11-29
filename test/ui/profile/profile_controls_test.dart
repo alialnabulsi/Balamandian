@@ -265,14 +265,14 @@ void main() {
       await tester.tap(find.text('Open editor'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Unsaved campus note');
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Discard changes?'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
       await tester.pumpAndSettle();
       expect(find.text('Unsaved campus note'), findsOneWidget);
       expect(repo.saves, 0);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
@@ -302,7 +302,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Academic information'));
+      await tester.ensureVisible(find.text('Date joined'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final publicWithAccidentalAccount = UserProfile.fromJson({

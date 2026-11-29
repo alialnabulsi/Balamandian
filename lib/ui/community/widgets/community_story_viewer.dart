@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
+import '../../core/ui/navigation/app_motion.dart';
 import '../../messaging/widgets/messaging_scope.dart';
 import 'community_actions.dart';
 import 'community_author.dart';
@@ -74,7 +75,7 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = MediaQuery.disableAnimationsOf(context);
+    _reduced = reduceAppMotion(context);
     _syncPlayback();
   }
 

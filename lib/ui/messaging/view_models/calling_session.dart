@@ -13,6 +13,7 @@ import '../../../domain/models/community.dart';
 class CallingSession extends ChangeNotifier {
   CallingSession(this.repository);
   final MessagingRepository repository;
+  static const _audioChannel = MethodChannel('balamandian/voice_audio');
   late final VoiceMedia _media = VoiceMedia(
     signal: _send,
     changed: _mediaChanged,
@@ -392,15 +393,48 @@ class CallingSession extends ChangeNotifier {
     _publish();
   }
 
-  Future<List<MediaDeviceInfo>> get audioOutputs async {
+  Future<List<VoiceAudioRoute>> get audioOutputs async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      await const MethodChannel('balamandian/voice_audio')
-          .invokeMethod<bool>('bluetooth');
+      await _audioChannel.invokeMethod<bool>('bluetooth');
+      final android = await _audioChannel.invokeListMethod<Object?>('routes');
+      if (android != null) {
+        return [
+          for (final row in android)
+            if (row case {
+              'id': final String id,
+              'label': final String label,
+              'kind': final String kind,
+            })
+              (id: id, label: label, kind: kind),
+        ];
+      }
     }
-    return Helper.audiooutputs;
+    return [
+      for (final device in await Helper.audiooutputs)
+        (id: device.deviceId, label: device.label, kind: device.deviceId),
+    ];
   }
 
-  Future<void> output(String id) => Helper.selectAudioOutput(id);
+  Future<String?> get selectedOutput async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return _audioChannel.invokeMethod<String>('selectedRoute');
+    }
+    return null;
+  }
+
+  Future<void> output(String id) async {
+    if (id.startsWith('android:')) {
+      if (await _audioChannel.invokeMethod<bool>('selectRoute', {'id': id}) !=
+          true) {
+        throw const CommunityFailure(
+          'That audio output is no longer available.',
+        );
+      }
+    } else {
+      await Helper.selectAudioOutput(id);
+    }
+  }
+
   void _publish() {
     if (!_disposed) notifyListeners();
   }

@@ -357,7 +357,9 @@ class AcademicSpaceTile extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: working || !space.canJoin ? null : onOpen,
+                    onPressed: working || (!space.joined && !space.canJoin)
+                        ? null
+                        : onOpen,
                     child: Text(
                       working
                           ? 'Joining…'

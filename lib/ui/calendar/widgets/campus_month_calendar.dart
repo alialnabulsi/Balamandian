@@ -26,9 +26,12 @@ class CampusMonthCalendar extends StatelessWidget {
         offset = first.weekday % 7;
     final l = MaterialLocalizations.of(context),
         scheme = Theme.of(context).colorScheme;
+    final dayHeight = MediaQuery.textScalerOf(context).scale(14) > 16
+        ? 60.0
+        : 48.0;
     return Material(
       color: scheme.surface,
-      elevation: 1,
+      elevation: 0,
       borderRadius: BorderRadius.circular(AppTokens.surfaceRadius),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -93,13 +96,12 @@ class CampusMonthCalendar extends StatelessWidget {
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 7,
-                          crossAxisSpacing: 4,
-                          mainAxisSpacing: 4,
-                          mainAxisExtent: 60,
-                        ),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      crossAxisSpacing: 4,
+                      mainAxisSpacing: 4,
+                      mainAxisExtent: dayHeight,
+                    ),
                     itemCount: ((offset + count + 6) ~/ 7) * 7,
                     itemBuilder: (context, index) {
                       final number = index - offset + 1;
@@ -163,16 +165,10 @@ class CalendarDayCell extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: Container(
           decoration: BoxDecoration(
-            color: categories.isEmpty
-                ? scheme.surfaceContainerLow
-                : calendarCategoryColor(
-                    context,
-                    categories.first,
-                  ).withValues(alpha: .2),
-            border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-              width: selected ? 2 : 1,
-            ),
+            color: selected
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerLow,
+            border: today ? Border.all(color: scheme.primary) : null,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Column(
@@ -196,15 +192,6 @@ class CalendarDayCell extends StatelessWidget {
                         ),
                       ),
                   ],
-                ),
-              if (today)
-                Container(
-                  width: 4,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    shape: BoxShape.circle,
-                  ),
                 ),
             ],
           ),

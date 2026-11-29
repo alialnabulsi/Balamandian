@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'startup_tokens.dart';
 import 'shell_tokens.dart';
 import 'app_tokens.dart';
+import '../ui/navigation/app_motion.dart';
 
 final ThemeData appTheme = _theme(false);
 final ThemeData appDarkTheme = _theme(true);
@@ -47,6 +48,7 @@ ThemeData _theme(bool dark) {
   );
   return ThemeData(
     useMaterial3: true,
+    pageTransitionsTheme: const AppPageTransitionsTheme(),
     visualDensity: VisualDensity.standard,
     colorScheme: scheme,
     fontFamily: 'Inter',

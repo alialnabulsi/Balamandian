@@ -7,11 +7,10 @@ class MarketplaceLoadMore extends StatelessWidget {
     required this.pending,
     required this.onPressed,
     this.label = 'Load more places',
-    this.endLabel = 'All places loaded',
   });
   final bool hasNext, pending;
   final VoidCallback onPressed;
-  final String label, endLabel;
+  final String label;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -30,8 +29,6 @@ class MarketplaceLoadMore extends StatelessWidget {
               label: Text(label),
             ),
           )
-        : Center(
-            child: Text(endLabel, style: Theme.of(context).textTheme.bodySmall),
-          ),
+        : const SizedBox.shrink(),
   );
 }

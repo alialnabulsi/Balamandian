@@ -10,8 +10,7 @@ import 'guide_frame.dart';
 import 'guide_loading.dart';
 import 'guide_article_metadata.dart';
 import 'guide_bookmark_button.dart';
-import 'guide_sources.dart';
-import 'guide_markdown_body.dart';
+import 'guide_article_reading.dart';
 
 class GuideArticleScreen extends StatefulWidget {
   const GuideArticleScreen({
@@ -88,26 +87,24 @@ class _GuideArticleScreenState extends State<GuideArticleScreen> {
                     ),
                   ),
                 const SizedBox(height: 16),
-                GuideBookmarkButton(
-                  articleId: article.summary.id,
-                  bookmarks: widget.session.bookmarks,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    GuideBookmarkButton(
+                      articleId: article.summary.id,
+                      bookmarks: widget.session.bookmarks,
+                    ),
+                    if (widget.onAskAi case final onAskAi?)
+                      FilledButton.tonalIcon(
+                        onPressed: () => onAskAi(article.summary.id),
+                        icon: const Icon(Icons.auto_awesome_outlined),
+                        label: const Text('Ask AI'),
+                      ),
+                  ],
                 ),
-                if (widget.onAskAi case final onAskAi?)
-                  OutlinedButton.icon(
-                    onPressed: () => onAskAi(article.summary.id),
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    label: const Text('Ask AI'),
-                  ),
                 const SizedBox(height: 24),
-                GuideMarkdownBody(
-                  markdown: article.markdown,
-                  onLink: _model.openLink,
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Divider(),
-                ),
-                GuideSources(sources: article.sources, onOpen: _model.openLink),
+                GuideArticleReading(article: article, onLink: _model.openLink),
                 if (_model.linkError case final String error)
                   Semantics(
                     liveRegion: true,

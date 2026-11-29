@@ -77,15 +77,6 @@ class _ProfileShareSheetState extends State<ProfileShareSheet> {
               loadAvatar: widget.loadAvatar,
             ),
             const SizedBox(height: 20),
-            Text(
-              'Your people, one search away.',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Share your username. Other Balamandian members can find you in Discover members.',
-            ),
-            const SizedBox(height: 20),
             AsyncActionButton(
               label: _copied ? 'Username copied' : 'Copy username',
               running: _copying,

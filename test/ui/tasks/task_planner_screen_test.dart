@@ -90,7 +90,7 @@ void main() {
     'CRUD editor preserves failed typed content, clears details and confirms deletion',
     (tester) async {
       final repo = await pumpPlanner(tester);
-      await tester.tap(find.text('Add task'));
+      await tester.tap(find.byTooltip('Add task'));
       await tester.pumpAndSettle();
       final fields = find.descendant(
         of: find.byType(TaskEditorSheet),
@@ -200,7 +200,7 @@ void main() {
     await tester.pumpAndSettle();
     router.go('/tools/todo');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add task'));
+    await tester.tap(find.byTooltip('Add task'));
     await tester.pumpAndSettle();
     final fields = find.descendant(
       of: find.byType(TaskEditorSheet),
@@ -304,9 +304,9 @@ void main() {
         'planner-board-${variant.$1.width}-${variant.$2}-${variant.$3}',
         variant.$1,
       );
-      await tester.ensureVisible(find.text('Add task'));
+      await tester.ensureVisible(find.byTooltip('Add task'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add task'));
+      await tester.tap(find.byTooltip('Add task'));
       await tester.pumpAndSettle();
       tester.view.viewInsets = FakeViewPadding(bottom: variant.$1.height * .4);
       await tester.pumpAndSettle();

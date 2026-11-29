@@ -8,6 +8,7 @@ import '../../auth/widgets/logout_dialog.dart';
 import '../../../routing/shell_destination.dart';
 import '../../core/ui/navigation/app_account_drawer.dart';
 import '../../core/ui/navigation/app_bottom_bar.dart';
+import '../../core/ui/navigation/app_motion.dart';
 import '../../core/ui/navigation/balamandian_top_bar.dart';
 import '../../core/ui/quick_actions/expandable_quick_actions.dart';
 import '../../profile/view_models/current_identity_view_model.dart';
@@ -108,14 +109,38 @@ class _AppShellState extends State<AppShell> {
           child: const SizedBox.expand(),
         );
       }
+      final path = widget.location;
+      final destination = ShellDestination.fromPath(path);
+      final shortcutDestination = switch (destination) {
+        ShellDestination.ai ||
+        ShellDestination.guide ||
+        ShellDestination.tools => true,
+        _ => false,
+      };
+      final ownsHeader =
+          path == '/profile' ||
+          path == '/map' ||
+          path == '/settings' ||
+          destination == ShellDestination.guide ||
+          destination == ShellDestination.ai ||
+          destination == ShellDestination.tools ||
+          path.startsWith('/market/');
+      final focused =
+          path == '/settings' ||
+          destination == ShellDestination.guide ||
+          destination == ShellDestination.ai ||
+          path.startsWith('/market/') ||
+          path.startsWith('/tools/');
+      final showShortcut = !shortcutDestination && !focused && path != '/map';
       return PopScope(
         canPop: !widget.session.busy,
         child: Stack(
           children: [
             Scaffold(
               key: _scaffoldKey,
+              backgroundColor: Theme.of(context).colorScheme.surface,
               resizeToAvoidBottomInset: widget.location != '/map',
-              appBar: widget.location == '/profile' || widget.location == '/map'
+              appBar: ownsHeader
                   ? null
                   : BalamandianTopBar(
                       avatarWidget: MemberAvatar(
@@ -144,34 +169,40 @@ class _AppShellState extends State<AppShell> {
                         final count => '$count',
                       },
                     ),
-              drawer: AppAccountDrawer(
-                selected: ShellDestination.fromPath(widget.location),
-                onSelected: _select,
-                onLogout: widget.session.busy ? null : _logout,
-                email: widget.session.user?.institutionalEmail,
-                sisId: widget.session.user?.sisUserId,
-                displayName: widget.identity.profile?.identity.displayName,
-                username: widget.identity.profile?.identity.username,
-                avatarWidget: MemberAvatar(
-                  identity: widget.identity.profile?.identity,
-                  loadAvatar: widget.identity.avatar,
-                  size: 56,
-                ),
-              ),
+              drawer: focused
+                  ? null
+                  : AppAccountDrawer(
+                      selected: ShellDestination.fromPath(widget.location),
+                      onSelected: _select,
+                      onLogout: widget.session.busy ? null : _logout,
+                      email: widget.session.user?.institutionalEmail,
+                      sisId: widget.session.user?.sisUserId,
+                      displayName:
+                          widget.identity.profile?.identity.displayName,
+                      username: widget.identity.profile?.identity.username,
+                      avatarWidget: MemberAvatar(
+                        identity: widget.identity.profile?.identity,
+                        loadAvatar: widget.identity.avatar,
+                        size: 56,
+                      ),
+                    ),
               body: SafeArea(
                 top: false,
                 bottom: false,
                 child: BottomChromeScope(
                   height:
-                      widget.location == '/map' &&
-                          widget.mapNavigationFocus.value
+                      focused ||
+                          widget.location == '/map' &&
+                              widget.mapNavigationFocus.value
                       ? 0
                       : _bottomHeight,
                   child: widget.navigationShell,
                 ),
               ),
               bottomNavigationBar:
-                  widget.location == '/map' && widget.mapNavigationFocus.value
+                  focused ||
+                      widget.location == '/map' &&
+                          widget.mapNavigationFocus.value
                   ? null
                   : MeasureSize(
                       onChange: (size) {
@@ -187,33 +218,52 @@ class _AppShellState extends State<AppShell> {
                             : _comingSoon('Create'),
                       ),
                     ),
-              floatingActionButton:
-                  widget.location == '/map' ||
-                      (widget.communityEnabled &&
-                          widget.location == '/settings')
-                  ? null
-                  : ExpandableQuickActions(
-                      navigationId: widget.location,
-                      actions: [
-                        for (final destination in [
-                          ShellDestination.guide,
-                          ShellDestination.ai,
-                          ShellDestination.tools,
-                        ])
-                          QuickAction(
-                            shortLabel: destination.label,
-                            label: switch (destination) {
-                              ShellDestination.guide => 'University Guide',
-                              ShellDestination.ai => 'AI Assistant',
-                              _ => 'Academic tools',
-                            },
-                            icon: destination == ShellDestination.ai
-                                ? Icons.chat_bubble_outline_rounded
-                                : destination.icon,
-                            onSelected: () => _select(destination),
-                          ),
-                      ],
-                    ),
+              floatingActionButton: AnimatedSwitcher(
+                duration: reduceAppMotion(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 135),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeOut,
+                layoutBuilder: (current, previous) =>
+                    current == null && previous.isEmpty
+                    ? const SizedBox.shrink()
+                    : Stack(
+                        alignment: Alignment.bottomRight,
+                        children: [
+                          for (final outgoing in previous)
+                            ExcludeFocus(
+                              child: ExcludeSemantics(
+                                child: IgnorePointer(child: outgoing),
+                              ),
+                            ),
+                          ?current,
+                        ],
+                      ),
+                child: showShortcut
+                    ? ExpandableQuickActions(
+                        navigationId: widget.location,
+                        actions: [
+                          for (final destination in [
+                            ShellDestination.guide,
+                            ShellDestination.ai,
+                            ShellDestination.tools,
+                          ])
+                            QuickAction(
+                              shortLabel: destination.label,
+                              label: switch (destination) {
+                                ShellDestination.guide => 'University Guide',
+                                ShellDestination.ai => 'AI Assistant',
+                                _ => 'Academic tools',
+                              },
+                              icon: destination == ShellDestination.ai
+                                  ? Icons.chat_bubble_outline_rounded
+                                  : destination.icon,
+                              onSelected: () => _select(destination),
+                            ),
+                        ],
+                      )
+                    : null,
+              ),
             ),
             if (widget.session.busy) ...[
               const Positioned.fill(

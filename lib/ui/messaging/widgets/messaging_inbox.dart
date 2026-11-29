@@ -4,12 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../domain/models/academic.dart';
+import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
+import '../../community/widgets/community_actions.dart';
+import '../../core/ui/navigation/app_motion.dart';
+import '../../core/ui/buttons/app_icon_button.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
 import '../../community/widgets/community_media.dart';
 import '../../core/ui/avatars/member_avatar.dart';
 import '../../core/ui/feedback/content_state.dart';
 import '../../core/ui/loading/skeleton.dart';
-import '../view_models/messaging_session.dart';
+import '../view_models/messaging_inbox_model.dart';
+import 'academic_discovery.dart';
+import 'messaging_inbox_controls.dart';
 import 'messaging_scope.dart';
 
 class MessagingInbox extends StatefulWidget {
@@ -18,275 +26,296 @@ class MessagingInbox extends StatefulWidget {
   State<MessagingInbox> createState() => _MessagingInboxState();
 }
 
-class _MessagingInboxState extends State<MessagingInbox> {
-  late final MessagingSession session;
+class _MessagingInboxState extends State<MessagingInbox>
+    with SingleTickerProviderStateMixin {
+  late final MessagingInboxModel model;
+  late final TabController tabs;
   final search = TextEditingController();
   final scroll = ScrollController();
-  List<Conversation> rows = const [];
-  String mode = 'inbox';
-  String? kind;
-  String? next, version;
-  Object? error;
-  bool loading = true, more = false;
-  int generation = 0;
-  Timer? debounce;
+  String? joining;
 
   @override
   void initState() {
     super.initState();
-    session = MessagingScope.of(context, listen: false).session;
-    session.addListener(_changed);
+    model = MessagingInboxModel(
+      MessagingScope.of(context, listen: false).session,
+    );
+    tabs = TabController(length: InboxSection.values.length, vsync: this);
     scroll.addListener(_nearEnd);
-    unawaited(load());
-  }
-
-  void _changed() {
-    final current = session.snapshot?.version;
-    if (current != null && current != version) {
-      version = current;
-      if (!loading && !more) unawaited(load());
-    }
-  }
-
-  void _nearEnd() {
-    if (scroll.hasClients &&
-        scroll.position.extentAfter < 320 &&
-        next != null &&
-        error == null) {
-      unawaited(load(append: true));
-    }
-  }
-
-  Future<void> load({bool append = false}) async {
-    if (append && (loading || more || next == null)) return;
-    final current = ++generation;
-    final cursor = append ? next : null;
-    setState(() {
-      loading = !append;
-      more = append;
-      error = null;
-    });
-    try {
-      final result = await session.repository.conversations(
-        mode: mode,
-        cursor: cursor,
-        search: search.text.trim(),
-        kind: kind,
-      );
-      if (!mounted || current != generation) return;
-      setState(() {
-        rows = {
-          if (append)
-            for (final item in rows) item.id: item,
-          for (final item in result.items) item.id: item,
-        }.values.toList();
-        next = result.next;
-      });
-    } catch (e) {
-      if (mounted && current == generation) setState(() => error = e);
-    } finally {
-      if (mounted && current == generation) {
-        setState(() => loading = more = false);
-      }
-    }
+    unawaited(model.load());
   }
 
   @override
   void dispose() {
-    debounce?.cancel();
-    session.removeListener(_changed);
+    tabs.dispose();
+    model.dispose();
     search.dispose();
     scroll.dispose();
     super.dispose();
   }
 
+  void _nearEnd() {
+    if (scroll.hasClients &&
+        scroll.position.extentAfter < 280 &&
+        model.error == null) {
+      unawaited(model.load(more: true));
+    }
+  }
+
+  void _select(InboxSection section) {
+    if (model.section == section && !model.archived) return;
+    search.clear();
+    if (scroll.hasClients) scroll.jumpTo(0);
+    model.select(section);
+  }
+
+  Future<void> _open(String id, {required bool official}) async {
+    await context.push<void>(
+      '/messages/$id${official ? '?section=announcement' : ''}',
+    );
+    if (mounted) await model.load();
+  }
+
+  Future<void> _openSpace(AcademicSpace space) async {
+    if (joining != null) return;
+    if (!space.joined) {
+      final accepted = await communityConfirm(
+        context,
+        'Join ${space.title}?',
+        'Join to read and participate according to the space permissions.',
+        confirm: 'Join',
+      );
+      if (!mounted || !accepted || joining != null) return;
+      setState(() => joining = space.id);
+      var joined = false;
+      await communityCommand(context, () async {
+        await model.academic.join(space.id);
+        joined = true;
+      });
+      if (!mounted) return;
+      setState(() => joining = null);
+      if (!joined) return;
+    }
+    await _open(space.id, official: space.official);
+  }
+
+  Future<void> _create() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final route = await communityMenu<String>(
+      context,
+      child: const MessagingCreateMenu(),
+    );
+    if (!mounted || route == null) return;
+    await context.push<void>(route);
+    if (mounted) await model.load();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final sync = MessagingScope.of(context).session;
     return Scaffold(
-      backgroundColor: colors.surface,
-      appBar: AppBar(
-        title: const Text('Messages'),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AppScreenHeader(
+        title: 'Messages',
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/');
+          }
+        },
         actions: [
-          IconButton(
-            tooltip: 'Discover channels and rooms',
-            onPressed: () async {
-              await context.push<void>('/messages/discover');
-              if (mounted) await load();
-            },
-            icon: const Icon(Icons.travel_explore_rounded),
-          ),
-          IconButton(
-            tooltip: 'Messaging privacy',
+          AppIconButton(
+            tooltip: 'Messaging settings',
+            icon: Icons.settings_outlined,
             onPressed: () => context.push('/messages/privacy'),
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton.filled(
-              tooltip: 'New conversation',
-              onPressed: () => context.push('/messages/new'),
-              style: IconButton.styleFrom(
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
-              ),
-              icon: const Icon(Icons.edit_outlined, size: 21),
-            ),
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Create conversation',
+        shape: const CircleBorder(),
+        elevation: 0,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        onPressed: _create,
+        child: const Icon(Icons.add_rounded),
+      ),
       body: SafeArea(
+        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 660),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  child: MessagingSearch(
-                    controller: search,
-                    label: 'Search conversations',
-                    onChanged: (_) {
-                      debounce?.cancel();
-                      debounce = Timer(
-                        const Duration(milliseconds: 300),
-                        () => unawaited(load()),
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 7, 12, 4),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 5,
-                    children: [
-                      for (final (value, label) in [
-                        ('inbox', 'Inbox'),
-                        ('requests', 'Requests'),
-                        ('archived', 'Archive'),
-                      ])
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: mode == value,
-                          showCheckmark: false,
-                          selectedColor: colors.primaryContainer,
-                          backgroundColor: colors.surfaceContainerLow,
-                          side: BorderSide.none,
-                          shape: const StadiumBorder(),
-                          labelStyle: TextStyle(
-                            color: mode == value
-                                ? colors.onPrimaryContainer
-                                : colors.onSurfaceVariant,
-                          ),
-                          onSelected: (_) {
-                            if (value == mode) return;
-                            rows = const [];
-                            next = null;
-                            mode = value;
-                            if (scroll.hasClients) scroll.jumpTo(0);
-                            unawaited(load());
-                          },
-                        ),
-                      if (mode != 'requests')
-                        PopupMenuButton<String>(
-                          tooltip: 'Filter conversation type',
-                          initialValue: kind ?? 'all',
-                          onSelected: (value) {
-                            kind = value == 'all' ? null : value;
-                            rows = const [];
-                            next = null;
-                            if (scroll.hasClients) scroll.jumpTo(0);
-                            unawaited(load());
-                          },
-                          itemBuilder: (_) => [
-                            for (final (value, label) in const [
-                              ('all', 'All conversations'),
-                              ('direct', 'Direct messages'),
-                              ('group', 'Private groups'),
-                              ('channel', 'Official channels'),
-                              ('study', 'Study rooms'),
-                            ])
-                              PopupMenuItem(value: value, child: Text(label)),
-                          ],
-                          icon: Icon(
-                            kind == null ? Icons.filter_list : Icons.filter_alt,
-                            color: colors.primary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (sync.reconnecting)
-                  const MessagingStatus(
-                    text: 'Reconnecting',
-                    icon: Icons.wifi_off_rounded,
-                  ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: load,
-                    child: ListView.builder(
-                      controller: scroll,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 20),
-                      itemCount: rows.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index < rows.length) {
-                          final thread = rows[index];
-                          return ConversationRow(
-                            key: ValueKey(thread.id),
-                            thread: thread,
-                            onTap: () async {
-                              await context.push<void>(
-                                '/messages/${thread.id}${thread.official ? '?section=announcement' : ''}',
-                              );
-                              if (mounted) await load();
-                            },
-                          );
-                        }
-                        if (loading && rows.isEmpty) {
-                          return const MessagingSkeleton();
-                        }
-                        if (error != null) {
-                          return ContentState(
-                            title: 'Messages unavailable',
-                            message: error.toString(),
-                            onRetry: load,
-                            compact: true,
-                          );
-                        }
-                        if (rows.isEmpty) {
-                          return ContentState(
-                            title: search.text.trim().isNotEmpty
-                                ? 'No matches'
-                                : switch (mode) {
-                                    'requests' => 'No message requests',
-                                    'archived' => 'No archived conversations',
-                                    _ => 'Your inbox is quiet',
-                                  },
-                            message:
-                                mode == 'inbox' && search.text.trim().isEmpty
-                                ? 'Start a chat or create a private group.'
-                                : 'Conversations in this section will appear here.',
-                            icon: Icons.chat_bubble_outline_rounded,
-                          );
-                        }
-                        if (more) return const LinearProgressIndicator();
-                        return next != null
-                            ? TextButton(
-                                onPressed: () => load(append: true),
-                                child: const Text('Load more conversations'),
-                              )
-                            : const SizedBox.shrink();
-                      },
+            child: ListenableBuilder(
+              listenable: model,
+              builder: (context, _) => Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                    child: MessagingSearch(
+                      controller: search,
+                      label: model.archived
+                          ? 'Search archived conversations'
+                          : model.section.searchHint,
+                      onChanged: model.search,
                     ),
                   ),
-                ),
-              ],
+                  MessagingInboxTabs(controller: tabs, onSelected: _select),
+                  if (model.section == InboxSection.inbox)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: MessagingInboxOptions(
+                        model: model,
+                        onArchive: () {
+                          if (model.archived) {
+                            _select(InboxSection.inbox);
+                          } else {
+                            search.clear();
+                            if (scroll.hasClients) scroll.jumpTo(0);
+                            model.showArchive();
+                          }
+                        },
+                      ),
+                    ),
+                  if (sync.reconnecting)
+                    const MessagingStatus(
+                      text: 'Reconnecting',
+                      icon: Icons.wifi_off_rounded,
+                    ),
+                  Expanded(
+                    child: SectionFade(
+                      selection: (model.section, model.archived),
+                      child: RefreshIndicator(
+                        onRefresh: model.load,
+                        child: ListView.builder(
+                          controller: scroll,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 92),
+                          itemCount:
+                              (model.discovery
+                                  ? model.spaces.length
+                                  : model.conversations.length) +
+                              1,
+                          itemBuilder: (context, index) {
+                            if (model.discovery &&
+                                index < model.spaces.length) {
+                              final space = model.spaces[index];
+                              return AcademicSpaceTile(
+                                key: ValueKey(space.id),
+                                space: space,
+                                working: joining == space.id,
+                                onOpen: () => _openSpace(space),
+                              );
+                            }
+                            if (!model.discovery &&
+                                index < model.conversations.length) {
+                              final thread = model.conversations[index];
+                              return ConversationRow(
+                                key: ValueKey(thread.id),
+                                thread: thread,
+                                onTap: () =>
+                                    _open(thread.id, official: thread.official),
+                              );
+                            }
+                            return MessagingInboxFooter(model: model);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class MessagingInboxFooter extends StatelessWidget {
+  const MessagingInboxFooter({super.key, required this.model});
+
+  final MessagingInboxModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = model.conversations.isEmpty && model.spaces.isEmpty;
+    if (model.loading && empty) return const MessagingSkeleton();
+    if (model.error != null) {
+      return ContentState(
+        title:
+            '${model.archived ? 'Archive' : model.section.label} unavailable',
+        message: switch (model.error) {
+          CommunityFailure(:final message) => message,
+          _ => 'Check your connection and try again.',
+        },
+        onRetry: model.load,
+        compact: true,
+      );
+    }
+    if (empty) {
+      final (title, message) = model.query.isNotEmpty
+          ? ('No matches', 'Try another search.')
+          : model.archived
+          ? (
+              'No archived conversations',
+              'Conversations you archive appear here.',
+            )
+          : switch (model.section) {
+              InboxSection.inbox => (
+                'No conversations',
+                'Start a chat or create a private group.',
+              ),
+              InboxSection.study => (
+                'No joined study rooms',
+                'Search by room name or course to find a room.',
+              ),
+              InboxSection.channels => (
+                'No joined channels',
+                'Search by channel or department to find a channel.',
+              ),
+              InboxSection.requests => (
+                'No requests',
+                'New message requests and invitations appear here.',
+              ),
+            };
+      return Column(
+        children: [
+          ContentState(
+            title: title,
+            message: message,
+            icon: Icons.chat_bubble_outline_rounded,
+            compact: true,
+          ),
+          if (model.query.isEmpty &&
+              !model.archived &&
+              model.section.academicKind != null)
+            TextButton(
+              onPressed: () async {
+                final study = model.section == InboxSection.study;
+                await context.push<void>(
+                  '/messages/discover${study ? '?tab=study' : ''}',
+                );
+                if (context.mounted) await model.load();
+              },
+              child: Text(
+                model.section == InboxSection.study
+                    ? 'Browse study rooms'
+                    : 'Browse official channels',
+              ),
+            ),
+        ],
+      );
+    }
+    if (model.loadingMore) return const LinearProgressIndicator();
+    if (model.next == null) return const SizedBox.shrink();
+    return Center(
+      child: TextButton(
+        onPressed: model.loading ? null : () => model.load(more: true),
+        child: const Text('Load more'),
       ),
     );
   }

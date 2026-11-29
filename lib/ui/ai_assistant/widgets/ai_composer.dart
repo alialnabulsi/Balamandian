@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/themes/shell_tokens.dart';
 import 'ai_text_direction.dart';
 
 class AiComposer extends StatelessWidget {
@@ -16,25 +15,19 @@ class AiComposer extends StatelessWidget {
     this.working = false,
     this.canSend = true,
     this.canStop = false,
-    this.reserveQuickAction = false,
   });
 
   final TextEditingController controller;
   final FocusNode focus;
   final ValueChanged<String> onChanged;
   final VoidCallback onSend, onStop, onRemoveContext;
-  final bool hasContext, working, canSend, canStop, reserveQuickAction;
+  final bool hasContext, working, canSend, canStop;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        14,
-        6,
-        reserveQuickAction ? ShellTokens.actionSize + 24 : 14,
-        12,
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surfaceContainerLow,

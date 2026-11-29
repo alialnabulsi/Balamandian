@@ -10,24 +10,64 @@ class CampusContactItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppTokens.space),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
     child: Row(
       children: [
-        Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
-        const SizedBox(width: AppTokens.space * 2),
+        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: AppTokens.space * 1.5),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: Theme.of(context).textTheme.titleSmall),
-              Text(
-                'Contact details not available yet',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
+          child: Text(label, style: Theme.of(context).textTheme.titleSmall),
         ),
       ],
     ),
   );
+}
+
+class CampusContactsPanel extends StatelessWidget {
+  const CampusContactsPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const contacts = [
+      CampusContactItem(label: 'Campus Security', icon: Icons.shield_outlined),
+      CampusContactItem(
+        label: 'Campus Medical Support',
+        icon: Icons.medical_services_outlined,
+      ),
+      CampusContactItem(
+        label: 'Student Affairs',
+        icon: Icons.people_outline_rounded,
+      ),
+      CampusContactItem(
+        label: 'IT Helpdesk',
+        icon: Icons.support_agent_rounded,
+      ),
+    ];
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.controlRadius),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+            child: Text(
+              'Verified contact details are unavailable.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          for (final (index, contact) in contacts.indexed) ...[
+            if (index > 0) const Divider(height: 1, indent: 14, endIndent: 14),
+            contact,
+          ],
+        ],
+      ),
+    );
+  }
 }

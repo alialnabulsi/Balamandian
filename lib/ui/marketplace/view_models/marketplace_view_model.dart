@@ -13,6 +13,8 @@ class MarketplaceState {
     List<MarketplacePost> posts = const [],
     Set<String> pendingFavorites = const {},
     this.search = '',
+    this.savedOnly = false,
+    this.postType,
     this.category,
     this.loading = true,
     this.refreshing = false,
@@ -32,8 +34,9 @@ class MarketplaceState {
   final List<MarketplacePost> posts;
   final Set<String> pendingFavorites;
   final String search;
-  final String? category, error, feedback;
+  final String? category, postType, error, feedback;
   final bool loading,
+      savedOnly,
       refreshing,
       loadingPlaces,
       loadingMorePlaces,
@@ -47,6 +50,9 @@ class MarketplaceState {
     String? search,
     String? category,
     bool clearCategory = false,
+    bool? savedOnly,
+    String? postType,
+    bool clearPostType = false,
     bool? loading,
     bool? refreshing,
     bool? loadingPlaces,
@@ -55,6 +61,7 @@ class MarketplaceState {
     MarketplacePagination? placePagination,
     MarketplacePagination? postPagination,
     bool resetPlacePage = false,
+    bool resetPostPage = false,
     String? error,
     String? feedback,
     bool clearMessages = false,
@@ -65,6 +72,8 @@ class MarketplaceState {
     pendingFavorites: pendingFavorites ?? this.pendingFavorites,
     search: search ?? this.search,
     category: clearCategory ? null : category ?? this.category,
+    savedOnly: savedOnly ?? this.savedOnly,
+    postType: clearPostType ? null : postType ?? this.postType,
     loading: loading ?? this.loading,
     refreshing: refreshing ?? this.refreshing,
     loadingPlaces: loadingPlaces ?? this.loadingPlaces,
@@ -73,7 +82,9 @@ class MarketplaceState {
     placePagination: resetPlacePage
         ? null
         : placePagination ?? this.placePagination,
-    postPagination: postPagination ?? this.postPagination,
+    postPagination: resetPostPage
+        ? null
+        : postPagination ?? this.postPagination,
     error: clearMessages ? null : error ?? this.error,
     feedback: clearMessages ? null : feedback ?? this.feedback,
   );
@@ -86,7 +97,7 @@ class MarketplaceViewModel extends ChangeNotifier {
   MarketplaceState get state => _state;
   Timer? _debounce;
   bool _disposed = false, _initialized = false;
-  int _placesGeneration = 0, _feedGeneration = 0;
+  int _placesGeneration = 0, _feedGeneration = 0, _refreshGeneration = 0;
   void _publish(MarketplaceState value) {
     if (_disposed) return;
     _state = value;
@@ -102,10 +113,11 @@ class MarketplaceViewModel extends ChangeNotifier {
   Future<void> refresh() async {
     if (_disposed) return;
     _debounce?.cancel();
+    final refresh = ++_refreshGeneration;
     final feed = ++_feedGeneration;
     _publish(_state.copyWith(refreshing: !_state.loading, clearMessages: true));
-    await Future.wait([_categories(feed), _posts(feed), _places()]);
-    if (!_disposed && feed == _feedGeneration) {
+    await Future.wait([_categories(refresh), _posts(feed), _places()]);
+    if (!_disposed && refresh == _refreshGeneration) {
       _publish(_state.copyWith(loading: false, refreshing: false));
     }
   }
@@ -113,11 +125,11 @@ class MarketplaceViewModel extends ChangeNotifier {
   Future<void> _categories(int generation) async {
     try {
       final result = await _repository.categories();
-      if (!_disposed && generation == _feedGeneration) {
+      if (!_disposed && generation == _refreshGeneration) {
         _publish(_state.copyWith(categories: result));
       }
     } catch (e) {
-      if (!_disposed && generation == _feedGeneration) {
+      if (!_disposed && generation == _refreshGeneration) {
         _publish(_state.copyWith(error: marketplaceMessage(e)));
       }
     }
@@ -125,7 +137,7 @@ class MarketplaceViewModel extends ChangeNotifier {
 
   Future<void> _posts(int generation) async {
     try {
-      final result = await _repository.posts();
+      final result = await _repository.posts(type: _state.postType);
       if (!_disposed && generation == _feedGeneration) {
         _publish(
           _state.copyWith(
@@ -152,10 +164,8 @@ class MarketplaceViewModel extends ChangeNotifier {
     final search = _state.search, category = _state.category;
     _publish(_state.copyWith(loadingPlaces: true, loadingMorePlaces: false));
     try {
-      final result = await _repository.places(
-        search: search.isEmpty ? null : search,
-        category: category,
-      );
+      final result = await _placePage(generation, search, category, 1, 20);
+      if (result == null) return;
       if (!_disposed && generation == _placesGeneration) {
         _publish(
           _state.copyWith(
@@ -172,6 +182,60 @@ class MarketplaceViewModel extends ChangeNotifier {
         );
       }
     }
+  }
+
+  Future<MarketplacePage<MarketplacePlaceSummary>?> _placePage(
+    int generation,
+    String search,
+    String? category,
+    int page,
+    int limit,
+  ) async {
+    final savedOnly = _state.savedOnly;
+    while (!_disposed && generation == _placesGeneration) {
+      final result = await _repository.places(
+        search: search.isEmpty ? null : search,
+        category: category,
+        page: page,
+        limit: limit,
+      );
+      if (!savedOnly) return result;
+      final saved = result.items.where((place) => place.isFavorite).toList();
+      if (saved.isNotEmpty || !result.pagination.hasNextPage) {
+        return MarketplacePage(items: saved, pagination: result.pagination);
+      }
+      page = result.pagination.page + 1;
+    }
+    return null;
+  }
+
+  Future<void> showSaved(bool value) async {
+    if (_disposed || value == _state.savedOnly) return;
+    _publish(
+      _state.copyWith(
+        savedOnly: value,
+        places: [],
+        resetPlacePage: true,
+        clearMessages: true,
+      ),
+    );
+    await _places();
+  }
+
+  Future<void> selectPostType(String? type) async {
+    if (_disposed || type == _state.postType) return;
+    final generation = ++_feedGeneration;
+    _publish(
+      _state.copyWith(
+        postType: type,
+        clearPostType: type == null,
+        posts: [],
+        resetPostPage: true,
+        loadingMorePosts: true,
+        clearMessages: true,
+      ),
+    );
+    await _posts(generation);
   }
 
   void setSearch(String input) {
@@ -223,12 +287,14 @@ class MarketplaceViewModel extends ChangeNotifier {
     final generation = _placesGeneration;
     _publish(_state.copyWith(loadingMorePlaces: true, clearMessages: true));
     try {
-      final result = await _repository.places(
-        search: _state.search.isEmpty ? null : _state.search,
-        category: _state.category,
-        page: pagination.page + 1,
-        limit: pagination.limit,
+      final result = await _placePage(
+        generation,
+        _state.search,
+        _state.category,
+        pagination.page + 1,
+        pagination.limit,
       );
+      if (result == null) return;
       if (!_disposed && generation == _placesGeneration) {
         _publish(
           _state.copyWith(
@@ -266,6 +332,7 @@ class MarketplaceViewModel extends ChangeNotifier {
     _publish(_state.copyWith(loadingMorePosts: true, clearMessages: true));
     try {
       final result = await _repository.posts(
+        type: _state.postType,
         page: pagination.page + 1,
         limit: pagination.limit,
       );
@@ -308,9 +375,10 @@ class MarketplaceViewModel extends ChangeNotifier {
         _state.copyWith(
           places: [
             for (final p in _state.places)
-              p.id == result.placeId
-                  ? p.copyWith(isFavorite: result.isFavorite)
-                  : p,
+              if (p.id != result.placeId)
+                p
+              else if (!_state.savedOnly || result.isFavorite)
+                p.copyWith(isFavorite: result.isFavorite),
           ],
         ),
       );
@@ -342,6 +410,7 @@ class MarketplaceViewModel extends ChangeNotifier {
     _disposed = true;
     _placesGeneration++;
     _feedGeneration++;
+    _refreshGeneration++;
     _debounce?.cancel();
     super.dispose();
   }

@@ -17,6 +17,32 @@ import '../marketplace_widget_support.dart';
 
 void main() {
   testWidgets(
+    'saved places stay scoped to favorites and disappear when unsaved',
+    (tester) async {
+      final repo = FakeMarketplaceRepository(populated: true);
+      await pumpMarketplace(tester, repository: repo);
+      await tester.tap(
+        find.byTooltip('Save Fictional Coffee House to favorites'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional Coffee House'), findsOneWidget);
+      expect(find.byType(MarketplacePlaceCard), findsOneWidget);
+      await tester.tap(
+        find.byTooltip('Remove Fictional Coffee House from favorites'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No saved places'), findsOneWidget);
+      expect(find.byType(MarketplacePlaceCard), findsNothing);
+      await tester.tap(find.text('Places'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional Coffee House'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'marketplace search is independent of global Search and filter sheet refreshes categories',
     (tester) async {
       final repo = FakeMarketplaceRepository(populated: true);
@@ -166,15 +192,9 @@ void main() {
       await tester.tap(find.byTooltip('Rate 5 out of 5 stars'));
       await tester.pumpAndSettle();
       expect(repo.detail.place.myRating, 5);
-      await Scrollable.ensureVisible(
-        tester.element(find.text('Remove my rating')),
-        alignment: .35,
-      );
+      await tester.ensureVisible(find.byTooltip('Rating options'));
       await tester.pumpAndSettle();
-      await Scrollable.ensureVisible(
-        tester.element(find.text('Remove my rating')),
-        alignment: .35,
-      );
+      await tester.tap(find.byTooltip('Rating options'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove my rating'));
       await tester.pumpAndSettle();
@@ -189,6 +209,8 @@ void main() {
       final repo = FakeMarketplaceRepository(populated: true, withPosts: true);
       final urls = FakeExternalUrlService()..result = false;
       await pumpMarketplace(tester, repository: repo, external: urls);
+      await tester.tap(find.text('Updates'));
+      await tester.pumpAndSettle();
       expect(find.text('NEWS'), findsOneWidget);
       expect(find.text('ADVERTISEMENT'), findsOneWidget);
       await Scrollable.ensureVisible(
@@ -196,7 +218,8 @@ void main() {
         alignment: .35,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('A new seasonal selection').first);
+      await tester.ensureVisible(find.text('Fictional Coffee House').first);
+      await tester.tap(find.text('Fictional Coffee House').first);
       await tester.pumpAndSettle();
       expect(find.byType(PlaceDetailScreen), findsOneWidget);
       await Scrollable.ensureVisible(
@@ -288,7 +311,7 @@ void main() {
       expect(find.byType(MarketplaceLoadingState), findsOneWidget);
       gate.complete(marketPage(repo.items));
       await tester.pumpAndSettle();
-      expect(find.byType(MarketplacePlaceCard), findsNWidgets(2));
+      expect(find.text('Fictional Coffee House'), findsOneWidget);
       repo.onPlaces = null;
       repo.readFailure = const MarketplaceFailure(
         'NETWORK_ERROR',
@@ -297,7 +320,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, 500));
       await tester.pumpAndSettle();
       expect(find.text('Offline safely.'), findsOneWidget);
-      expect(find.byType(MarketplacePlaceCard), findsNWidgets(2));
+      expect(find.byType(MarketplacePlaceCard), findsWidgets);
       repo.readFailure = null;
       await Scrollable.ensureVisible(
         tester.element(find.text('Retry marketplace')),

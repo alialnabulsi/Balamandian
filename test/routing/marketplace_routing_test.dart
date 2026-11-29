@@ -20,6 +20,7 @@ import 'package:balamandian/ui/marketplace/widgets/marketplace_screen.dart';
 import 'package:balamandian/ui/marketplace/widgets/place_detail_screen.dart';
 import 'package:balamandian/ui/home/widgets/app_shell.dart';
 import 'package:balamandian/ui/core/ui/navigation/app_navigation_item.dart';
+import 'package:balamandian/ui/core/ui/navigation/app_screen_header.dart';
 import 'package:balamandian/ui/core/ui/navigation/app_bottom_bar.dart';
 import 'package:balamandian/ui/core/ui/navigation/balamandian_top_bar.dart';
 import 'package:balamandian/ui/core/ui/quick_actions/expandable_quick_actions.dart';
@@ -31,7 +32,7 @@ import '../ui/marketplace/marketplace_widget_support.dart';
 
 void main() {
   testWidgets(
-    'detail stays in Market shell; Android back retains search and refreshes ordering',
+    'detail has focused navigation; Android back retains search and refreshes ordering',
     (tester) async {
       final repo = FakeMarketplaceRepository(populated: true);
       await pumpMarketplace(tester, repository: repo);
@@ -65,19 +66,10 @@ void main() {
         BalamandianTopBar,
         ExpandableQuickActions,
       ]) {
-        expect(find.byType(type), findsOneWidget);
+        expect(find.byType(type), findsNothing);
       }
-      expect(
-        tester
-            .widget<AppNavigationItem>(
-              find.byWidgetPredicate(
-                (w) => w is AppNavigationItem && w.label == 'Market',
-              ),
-            )
-            .selected,
-        isTrue,
-      );
-      expect(find.byTooltip('Create'), findsOneWidget);
+      expect(find.byType(AppScreenHeader), findsOneWidget);
+      expect(find.byTooltip('Create'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(

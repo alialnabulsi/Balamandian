@@ -53,19 +53,14 @@ class _GuideSectionScreenState extends State<GuideSectionScreen> {
             children: [
               if (_model.loading && detail == null) const GuideLoading(),
               if (detail != null) ...[
-                GuideBreadcrumbs(
-                  sections: detail.breadcrumb,
-                  onOpen: (id) => context.push(guideSectionLocation(id)),
-                ),
-                const SizedBox(height: 16),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    detail.section.label,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                if (detail.breadcrumb.length > 1)
+                  GuideBreadcrumbs(
+                    lastIsCurrent: false,
+                    sections: detail.breadcrumb
+                        .take(detail.breadcrumb.length - 1)
+                        .toList(),
+                    onOpen: (id) => context.push(guideSectionLocation(id)),
                   ),
-                ),
-                const SizedBox(height: 24),
                 for (final child in detail.subsections)
                   GuideSectionTile(
                     section: child,

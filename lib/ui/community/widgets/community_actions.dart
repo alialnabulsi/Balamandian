@@ -8,6 +8,7 @@ import '../../../domain/models/community.dart';
 import '../../core/themes/app_tokens.dart';
 import '../../core/themes/shell_tokens.dart';
 import '../../core/ui/form_message.dart';
+import '../../core/ui/navigation/app_motion.dart';
 import '../../messaging/widgets/messaging_scope.dart';
 
 void communityFeedback(BuildContext context, String message) {
@@ -47,6 +48,7 @@ Future<T?> communityMenu<T>(
   showDragHandle: !scrollableSheet,
   enableDrag: !scrollableSheet,
   isScrollControlled: true,
+  sheetAnimationStyle: accessibleOverlayMotion(context),
   builder: (_) => child,
 );
 

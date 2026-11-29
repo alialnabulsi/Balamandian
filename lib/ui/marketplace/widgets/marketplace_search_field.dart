@@ -8,10 +8,12 @@ class MarketplaceSearchField extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     required this.onFilter,
+    this.label = 'Search places',
   });
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onFilter;
+  final String label;
   @override
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -26,8 +28,7 @@ class MarketplaceSearchField extends StatelessWidget {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               counterText: '',
-              labelText: 'Search places',
-              hintText: 'Coffee, food, books...',
+              hintText: label,
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: value.text.isEmpty
                   ? null

@@ -4,12 +4,34 @@ import 'package:go_router/go_router.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/profile_models.dart';
+import '../../core/ui/navigation/app_motion.dart';
 import 'community_actions.dart';
 import 'community_author.dart';
 import 'community_media.dart';
 import 'community_story_viewer.dart';
 
 export 'community_story_viewer.dart' show CommunityStoryViewer;
+
+Future<void> _presentStory(BuildContext context, CommunityStoryViewer viewer) {
+  final reduced = reduceAppMotion(context);
+  return Navigator.of(context, rootNavigator: true).push<void>(
+    PageRouteBuilder<void>(
+      fullscreenDialog: true,
+      allowSnapshotting: false,
+      transitionDuration: reduced
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      reverseTransitionDuration: reduced
+          ? Duration.zero
+          : const Duration(milliseconds: 150),
+      pageBuilder: (_, _, _) => viewer,
+      transitionsBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+        child: child,
+      ),
+    ),
+  );
+}
 
 class CommunityProfileStories extends StatefulWidget {
   const CommunityProfileStories({
@@ -74,13 +96,12 @@ class _CommunityProfileStoriesState extends State<CommunityProfileStories> {
                 : 'View stories (${active.length})',
           ),
           onPressed: () async {
-            await Navigator.of(context, rootNavigator: true).push<void>(
-              MaterialPageRoute(
-                builder: (_) => CommunityStoryViewer(
-                  repository: widget.repository,
-                  entries: active,
-                  loadAvatar: widget.loadAvatar,
-                ),
+            await _presentStory(
+              context,
+              CommunityStoryViewer(
+                repository: widget.repository,
+                entries: active,
+                loadAvatar: widget.loadAvatar,
               ),
             );
             _reload();
@@ -142,13 +163,12 @@ class CommunityStories extends StatelessWidget {
         return;
       }
     }
-    await Navigator.of(context, rootNavigator: true).push<void>(
-      MaterialPageRoute(
-        builder: (_) => CommunityStoryViewer(
-          repository: repository,
-          entries: stories,
-          loadAvatar: loadAvatar,
-        ),
+    await _presentStory(
+      context,
+      CommunityStoryViewer(
+        repository: repository,
+        entries: stories,
+        loadAvatar: loadAvatar,
       ),
     );
     if (context.mounted) await onClosed?.call();

@@ -17,7 +17,7 @@ import 'task_card.dart';
 import 'task_delete_dialog.dart';
 import 'task_editor_sheet.dart';
 import 'task_kanban_board.dart';
-import 'task_planner_header.dart';
+import '../../tools/widgets/tool_frame.dart';
 import 'task_progress_summary.dart';
 import 'task_view_switch.dart';
 
@@ -98,115 +98,120 @@ class _TaskPlannerScreenState extends State<TaskPlannerScreen> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _model,
-    builder: (context, _) => RefreshIndicator(
-      onRefresh: _model.refresh,
-      child: ListView(
-        key: const PageStorageKey('task-planner-scroll'),
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          AppTokens.gutter,
-          8,
-          AppTokens.gutter,
-          112,
+    builder: (context, _) => ToolFrame(
+      title: 'To-do Planner',
+      actions: [
+        IconButton(
+          tooltip: 'Add task',
+          onPressed: _model.canMutate ? () => unawaited(_edit()) : null,
+          icon: const Icon(Icons.add_rounded),
         ),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1000),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TaskPlannerHeader(
-                    onBack: () => context.go('/tools'),
-                    onAdd: _model.canMutate ? () => unawaited(_edit()) : null,
-                  ),
-                  const SizedBox(height: 16),
-                  if (_model.access != PlannerAccess.eligible)
-                    TaskAccessPanel(
-                      access: _model.access,
-                      onSignIn: () => unawaited(_signIn()),
-                      onRetry: () => unawaited(_model.retryProfile()),
-                    )
-                  else ...[
-                    TaskProgressSummary(
-                      completed: _model.completed,
-                      total: _model.tasks.length,
-                    ),
-                    const SizedBox(height: 16),
-                    TaskViewSwitch(
-                      selected: _model.view,
-                      onChanged: _model.selectView,
-                    ),
-                    const SizedBox(height: 16),
-                    if (_model.error case final error?) ...[
-                      FormMessage(error),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          onPressed: _model.busy || _model.loading
-                              ? null
-                              : () => unawaited(_model.refresh()),
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Refresh planner'),
-                        ),
-                      ),
-                    ],
-                    if (_model.loading)
-                      const LinearProgressIndicator(
-                        semanticsLabel: 'Loading tasks',
-                      ),
-                    if (_model.busy)
-                      Semantics(
-                        liveRegion: true,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(_model.activity),
-                        ),
-                      ),
-                    if (!_model.loading &&
-                        _model.error == null &&
-                        _model.tasks.isEmpty)
-                      const ContentState(
-                        title: 'A little room to plan',
-                        message: 'Add your first task. Your list and board will stay in sync.',
-                        icon: Icons.checklist_rounded,
-                      ),
-                    if (_model.view == PlannerView.kanban)
-                      TaskKanbanBoard(
-                        tasks: _model.tasks,
-                        enabled: _model.canMutate,
-                        pendingId: _model.pendingId,
-                        onEdit: (task) => unawaited(_edit(task)),
-                        onDelete: (task) => unawaited(_delete(task)),
-                        onStatus: (task, status) =>
-                            unawaited(_model.changeStatus(task, status)),
+      ],
+      child: RefreshIndicator(
+        onRefresh: _model.refresh,
+        child: ListView(
+          key: const PageStorageKey('task-planner-scroll'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(
+            AppTokens.gutter,
+            12,
+            AppTokens.gutter,
+            24,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1000),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_model.access != PlannerAccess.eligible)
+                      TaskAccessPanel(
+                        access: _model.access,
+                        onSignIn: () => unawaited(_signIn()),
+                        onRetry: () => unawaited(_model.retryProfile()),
                       )
-                    else
-                      for (final task in _model.tasks)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: TaskCard(
-                            task: task,
-                            pending: _model.pendingId == task.id,
-                            onEdit: _model.canMutate
-                                ? () => unawaited(_edit(task))
-                                : null,
-                            onDelete: _model.canMutate
-                                ? () => unawaited(_delete(task))
-                                : null,
-                            onStatus: _model.canMutate
-                                ? (status) => unawaited(
-                                    _model.changeStatus(task, status),
-                                  )
-                                : null,
+                    else ...[
+                      TaskProgressSummary(
+                        completed: _model.completed,
+                        total: _model.tasks.length,
+                      ),
+                      const SizedBox(height: 16),
+                      TaskViewSwitch(
+                        selected: _model.view,
+                        onChanged: _model.selectView,
+                      ),
+                      const SizedBox(height: 16),
+                      if (_model.error case final error?) ...[
+                        FormMessage(error),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: _model.busy || _model.loading
+                                ? null
+                                : () => unawaited(_model.refresh()),
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Refresh planner'),
                           ),
                         ),
+                      ],
+                      if (_model.loading)
+                        const LinearProgressIndicator(
+                          semanticsLabel: 'Loading tasks',
+                        ),
+                      if (_model.busy)
+                        Semantics(
+                          liveRegion: true,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(_model.activity),
+                          ),
+                        ),
+                      if (!_model.loading &&
+                          _model.error == null &&
+                          _model.tasks.isEmpty)
+                        const ContentState(
+                          title: 'No tasks yet',
+                          message: 'Add a task to start planning.',
+                          icon: Icons.checklist_rounded,
+                        ),
+                      if (_model.view == PlannerView.kanban)
+                        TaskKanbanBoard(
+                          tasks: _model.tasks,
+                          enabled: _model.canMutate,
+                          pendingId: _model.pendingId,
+                          onEdit: (task) => unawaited(_edit(task)),
+                          onDelete: (task) => unawaited(_delete(task)),
+                          onStatus: (task, status) =>
+                              unawaited(_model.changeStatus(task, status)),
+                        )
+                      else
+                        for (final task in _model.tasks)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: TaskCard(
+                              task: task,
+                              pending: _model.pendingId == task.id,
+                              onEdit: _model.canMutate
+                                  ? () => unawaited(_edit(task))
+                                  : null,
+                              onDelete: _model.canMutate
+                                  ? () => unawaited(_delete(task))
+                                  : null,
+                              onStatus: _model.canMutate
+                                  ? (status) => unawaited(
+                                      _model.changeStatus(task, status),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

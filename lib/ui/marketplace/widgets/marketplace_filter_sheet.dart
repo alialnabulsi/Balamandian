@@ -36,7 +36,7 @@ class _MarketplaceFilterSheetState extends State<MarketplaceFilterSheet> {
             children: [
               Expanded(
                 child: Text(
-                  'Find your kind of place',
+                  'Categories',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),

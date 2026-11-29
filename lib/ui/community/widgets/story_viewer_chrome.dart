@@ -49,6 +49,7 @@ class CommunityStoryFrame extends StatelessWidget {
           image: story.media.first,
           fit: BoxFit.contain,
           full: true,
+          fadeWhenReady: true,
           label: 'Story by ${story.author.displayName}',
           onReady: onReady,
         ),

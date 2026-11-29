@@ -13,6 +13,8 @@ import '../../core/ui/form_message.dart';
 import '../view_models/notes_browser_view_model.dart';
 import '../view_models/notes_session.dart';
 import 'notes_header.dart';
+import '../../tools/widgets/tool_frame.dart';
+import '../../core/ui/navigation/app_motion.dart';
 import 'notes_breadcrumbs.dart';
 import 'notes_item_tile.dart';
 import 'notes_access_panel.dart';
@@ -177,116 +179,131 @@ class _NotesBrowserScreenState extends State<NotesBrowserScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _model.back();
       },
-      child: RefreshIndicator(
-        onRefresh: _model.refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            AppTokens.gutter,
-            8,
-            AppTokens.gutter,
-            112,
-          ),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    NotesHeader(
-                      onBack: () => context.go('/tools'),
-                      onNote: _model.eligible && !_model.busy
-                          ? () => unawaited(_create())
-                          : null,
-                      onFolder: _model.eligible && !_model.busy
-                          ? () => unawaited(_folder())
-                          : null,
-                      onSearch: _model.setSearch,
-                      search: _model.search,
-                    ),
-                    if (!_model.eligible)
-                      NotesAccessPanel(
-                        access: widget.session.access,
-                        onSignIn: () => unawaited(_signIn()),
-                        onRetry: widget.session.retry,
-                      )
-                    else ...[
-                      NotesBreadcrumbs(
-                        folders: _model.breadcrumbs,
-                        onOpen: _model.enter,
+      child: ToolFrame(
+        title: 'My Notes',
+        maxWidth: 720,
+        onBack: () {
+          if (_model.folderId != null || _model.search.isNotEmpty) {
+            _model.back();
+          } else {
+            backTo(context, '/tools');
+          }
+        },
+        child: RefreshIndicator(
+          onRefresh: _model.refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.gutter,
+              8,
+              AppTokens.gutter,
+              24,
+            ),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      NotesHeader(
+                        onNote: _model.eligible && !_model.busy
+                            ? () => unawaited(_create())
+                            : null,
+                        onFolder: _model.eligible && !_model.busy
+                            ? () => unawaited(_folder())
+                            : null,
+                        onSearch: _model.setSearch,
+                        search: _model.search,
                       ),
-                      if (_model.loading || _model.busy)
-                        const LinearProgressIndicator(
-                          semanticsLabel: 'Loading notes',
+                      if (!_model.eligible)
+                        NotesAccessPanel(
+                          access: widget.session.access,
+                          onSignIn: () => unawaited(_signIn()),
+                          onRetry: widget.session.retry,
+                        )
+                      else ...[
+                        NotesBreadcrumbs(
+                          folders: _model.breadcrumbs,
+                          onOpen: _model.enter,
                         ),
-                      if (_model.error case final error?) ...[
-                        FormMessage(error),
-                        TextButton(
-                          onPressed: _model.refresh,
-                          child: const Text('Retry notes'),
-                        ),
-                      ],
-                      if (_model.recovered.isNotEmpty)
-                        ExpansionTile(
-                          title: Text(
-                            'Local recovery drafts (${_model.recovered.length})',
+                        if (_model.loading || _model.busy)
+                          const LinearProgressIndicator(
+                            semanticsLabel: 'Loading notes',
                           ),
-                          subtitle: const Text(
-                            'Private to this account · not yet server-saved',
+                        if (_model.error case final error?) ...[
+                          FormMessage(error),
+                          TextButton(
+                            onPressed: _model.refresh,
+                            child: const Text('Retry notes'),
                           ),
-                          children: [
-                            for (final d in _model.recovered)
-                              ListTile(
-                                title: Text(
-                                  d.title.isEmpty ? 'Untitled note' : d.title,
+                        ],
+                        if (_model.recovered.isNotEmpty)
+                          ExpansionTile(
+                            title: Text(
+                              'Local recovery drafts (${_model.recovered.length})',
+                            ),
+                            subtitle: const Text(
+                              'Private to this account · not yet server-saved',
+                            ),
+                            children: [
+                              for (final d in _model.recovered)
+                                ListTile(
+                                  title: Text(
+                                    d.title.isEmpty ? 'Untitled note' : d.title,
+                                  ),
+                                  leading: const Icon(Icons.restore_rounded),
+                                  onTap: () => unawaited(_open(d.noteId)),
                                 ),
-                                leading: const Icon(Icons.restore_rounded),
-                                onTap: () => unawaited(_open(d.noteId)),
+                            ],
+                          ),
+                        if (_model.search.isEmpty)
+                          for (final f in _model.children)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: NotesFolderTile(
+                                folder: f,
+                                enabled: !_model.busy,
+                                onOpen: () => _model.enter(f.id),
+                                onAction: (a) => unawaited(_folder(f, a)),
                               ),
-                          ],
-                        ),
-                      if (_model.search.isEmpty)
-                        for (final f in _model.children)
+                            ),
+                        if (!_model.loading &&
+                            _model.error == null &&
+                            _model.notes.isEmpty &&
+                            (_model.search.isNotEmpty ||
+                                _model.children.isEmpty))
+                          ContentState(
+                            compact: true,
+                            icon: Icons.edit_note_rounded,
+                            title: _model.search.isEmpty
+                                ? 'No notes here'
+                                : 'No matching titles',
+                            message: _model.search.isEmpty
+                                ? 'Create a note here, or organize your ideas in folders.'
+                                : 'Try another title.',
+                          ),
+                        for (final n in _model.notes)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: NotesFolderTile(
-                              folder: f,
+                            child: NotesItemTile(
+                              note: n,
+                              path: _model.search.isNotEmpty
+                                  ? _model.path(n.folderId)
+                                  : null,
                               enabled: !_model.busy,
-                              onOpen: () => _model.enter(f.id),
-                              onAction: (a) => unawaited(_folder(f, a)),
+                              onOpen: () => unawaited(_open(n.id)),
+                              onAction: (a) => unawaited(_note(n, a)),
                             ),
                           ),
-                      if (!_model.loading && _model.notes.isEmpty)
-                        ContentState(
-                          compact: true,
-                          icon: Icons.edit_note_rounded,
-                          title: _model.search.isEmpty
-                              ? 'Room for a new idea'
-                              : 'No matching titles',
-                          message: _model.search.isEmpty
-                              ? 'Create a note here, or organize your ideas in folders.'
-                              : 'Search looks through every folder in your account.',
-                        ),
-                      for (final n in _model.notes)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: NotesItemTile(
-                            note: n,
-                            path: _model.search.isNotEmpty
-                                ? _model.path(n.folderId)
-                                : null,
-                            enabled: !_model.busy,
-                            onOpen: () => unawaited(_open(n.id)),
-                            onAction: (a) => unawaited(_note(n, a)),
-                          ),
-                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

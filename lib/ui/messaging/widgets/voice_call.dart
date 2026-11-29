@@ -1,24 +1,33 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show Bidi, DateFormat;
 
 import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
 import '../../community/widgets/community_actions.dart';
 import '../../core/ui/avatars/member_avatar.dart';
 import '../view_models/calling_session.dart';
+import 'messaging_inbox.dart' show ConversationAvatar;
 import 'messaging_scope.dart';
+import 'voice_call_sheets.dart';
 
 class CallingHost extends InheritedNotifier<CallingSession> {
-  CallingHost({super.key, required CallingSession calls, required Widget child})
-    : super(
-        notifier: calls,
-        child: Overlay.wrap(
-          child: _CallLayer(calls: calls, child: child),
-        ),
-      );
+  CallingHost({
+    super.key,
+    required CallingSession calls,
+    required Widget child,
+    BackButtonDispatcher? backDispatcher,
+  }) : super(
+         notifier: calls,
+         child: Overlay.wrap(
+           child: _CallLayer(
+             calls: calls,
+             backDispatcher: backDispatcher,
+             child: child,
+           ),
+         ),
+       );
 
   static CallingSession? of(BuildContext context, {bool listen = true}) =>
       (listen
@@ -28,8 +37,13 @@ class CallingHost extends InheritedNotifier<CallingSession> {
 }
 
 class _CallLayer extends StatelessWidget {
-  const _CallLayer({required this.calls, required this.child});
+  const _CallLayer({
+    required this.calls,
+    required this.child,
+    required this.backDispatcher,
+  });
   final CallingSession calls;
+  final BackButtonDispatcher? backDispatcher;
   final Widget child;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -41,9 +55,10 @@ class _CallLayer extends StatelessWidget {
         children: [
           ExcludeSemantics(excluding: full, child: child),
           if (full)
-            VoiceCallScreen(
+            _VoiceCallNavigator(
               key: ValueKey(calls.call?.id ?? 'pending'),
               calls: calls,
+              backDispatcher: backDispatcher,
             ),
           if (calls.showing && calls.minimized)
             Positioned(
@@ -85,6 +100,65 @@ class _CallLayer extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+class _VoiceCallNavigator extends StatefulWidget {
+  const _VoiceCallNavigator({
+    super.key,
+    required this.calls,
+    required this.backDispatcher,
+  });
+
+  final CallingSession calls;
+  final BackButtonDispatcher? backDispatcher;
+
+  @override
+  State<_VoiceCallNavigator> createState() => _VoiceCallNavigatorState();
+}
+
+class _VoiceCallNavigatorState extends State<_VoiceCallNavigator> {
+  final _navigator = GlobalKey<NavigatorState>();
+  ChildBackButtonDispatcher? _back;
+
+  @override
+  void initState() {
+    super.initState();
+    final back = widget.backDispatcher?.createChildBackButtonDispatcher();
+    back?.addCallback(_handleBack);
+    back?.takePriority();
+    _back = back;
+  }
+
+  Future<bool> _handleBack() async {
+    if (await _navigator.currentState?.maybePop() ?? false) return true;
+    if (!mounted) return false;
+    widget.calls.setMinimized(true);
+    return true;
+  }
+
+  @override
+  void dispose() {
+    if (_back case final back?) {
+      back.removeCallback(_handleBack);
+      widget.backDispatcher?.forget(back);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => HeroControllerScope.none(
+    child: ScaffoldMessenger(
+      child: Navigator(
+        key: _navigator,
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => ListenableBuilder(
+            listenable: widget.calls,
+            builder: (context, _) => VoiceCallScreen(calls: widget.calls),
+          ),
+        ),
+      ),
+    ),
   );
 }
 
@@ -139,72 +213,41 @@ class VoiceCallScreen extends StatefulWidget {
 }
 
 class _VoiceCallScreenState extends State<VoiceCallScreen> {
-  List<MediaDeviceInfo>? outputs;
-  List<ChatMember>? options;
-  final selection = <String>{};
-  String? error;
-  bool working = false;
   CallingSession get calls => widget.calls;
+  late final Future<Conversation?> _conversation = _loadConversation();
 
-  Future<void> _command(Future<void> Function() operation) async {
-    if (working) return;
-    setState(() {
-      working = true;
-      error = null;
-    });
+  Future<Conversation?> _loadConversation() async {
+    final thread = calls.call?.thread;
+    if (thread == null) return null;
     try {
-      await operation();
-    } catch (e) {
-      if (mounted) {
-        setState(
-          () => error = e is CommunityFailure
-              ? e.toString()
-              : 'That call action could not be completed.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => working = false);
+      return await calls.repository.thread(thread);
+    } catch (_) {
+      return null;
     }
   }
 
-  Future<void> _chooseOutputs() async {
-    if (outputs != null) {
-      setState(() => outputs = null);
-      return;
-    }
-    await _command(() async {
-      final devices = await calls.audioOutputs;
-      if (mounted) {
-        setState(() {
-          outputs = devices;
-          options = null;
-        });
-      }
-    });
-  }
+  Future<void> _chooseOutputs() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (_) => VoiceOutputSheet(calls: calls),
+  );
 
   Future<void> _chooseMembers() async {
-    if (options != null) {
-      setState(() => options = null);
-      return;
+    final thread = calls.call?.thread;
+    if (thread == null) return;
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (_) => VoiceInviteSheet(calls: calls, thread: thread),
+    );
+    if (mounted && sent == true) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(const SnackBar(content: Text('Invitations sent')));
     }
-    final call = calls.call;
-    if (call == null) return;
-    await _command(() async {
-      final people = await calls.repository.members(call.thread);
-      final excluded = {calls.user, ...calls.peers.map((peer) => peer.id)};
-      if (mounted) {
-        setState(() {
-          options = people
-              .where(
-                (m) => m.state == 'active' && !excluded.contains(m.identity.id),
-              )
-              .toList();
-          outputs = null;
-          selection.clear();
-        });
-      }
-    });
   }
 
   String _duration(DateTime start) {
@@ -238,9 +281,9 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
     final other = call?.callerId == calls.user
         ? calls.peers.firstOrNull?.identity
         : call?.caller;
-    return Material(
-      color: colors.surface,
-      child: DecoratedBox(
+    return Scaffold(
+      backgroundColor: colors.surface,
+      body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -264,9 +307,10 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                       ),
                     ),
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: IconButton(
                             tooltip: 'Minimize voice call',
                             onPressed: () => calls.setMinimized(true),
@@ -276,108 +320,143 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        if (call?.kind == 'direct' && other != null)
-                          MemberAvatar(
-                            identity: other,
-                            loadAvatar: photos,
-                            size: 94,
-                          )
-                        else
-                          CircleAvatar(
-                            radius: 47,
-                            backgroundColor: colors.surface,
-                            foregroundColor: colors.primary,
-                            child: Icon(
-                              call?.kind == 'study'
-                                  ? Icons.menu_book_outlined
-                                  : Icons.graphic_eq_rounded,
-                              size: 40,
-                            ),
-                          ),
-                        const SizedBox(height: 16),
-                        Text(
-                          calls.title,
-                          textAlign: TextAlign.center,
-                          style: type.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          status,
-                          style: type.titleMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        if (call?.kind != 'direct' &&
-                            calls.peers.isNotEmpty) ...[
-                          const SizedBox(height: 18),
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 10,
-                            alignment: WrapAlignment.center,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          child: Column(
                             children: [
-                              for (final peer in calls.peers)
-                                Semantics(
-                                  label:
-                                      '${peer.identity?.displayName ?? 'Member'}, ${calls.speaking(peer.id)
-                                          ? 'speaking'
-                                          : calls.linked(peer.id)
-                                          ? 'connected'
-                                          : peer.state}',
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: calls.speaking(peer.id)
-                                                ? colors.primary
-                                                : Colors.transparent,
-                                            width: 2,
-                                          ),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(2),
-                                          child: MemberAvatar(
-                                            identity: peer.identity,
-                                            loadAvatar: photos,
-                                            size: 41,
-                                          ),
+                              FutureBuilder<Conversation?>(
+                                future: _conversation,
+                                builder: (context, snapshot) {
+                                  final thread = snapshot.data;
+                                  if (thread != null &&
+                                      (thread.group
+                                          ? thread.image != null
+                                          : thread.peer != null)) {
+                                    return ClipOval(
+                                      child: ConversationAvatar(
+                                        thread: thread,
+                                        size: 96,
+                                      ),
+                                    );
+                                  }
+                                  if (call?.kind == 'direct' && other != null) {
+                                    return MemberAvatar(
+                                      identity: other,
+                                      loadAvatar: photos,
+                                      size: 96,
+                                    );
+                                  }
+                                  return CircleAvatar(
+                                    radius: 48,
+                                    backgroundColor: colors.primaryContainer,
+                                    foregroundColor: colors.onPrimaryContainer,
+                                    child: Icon(
+                                      call?.kind == 'study'
+                                          ? Icons.menu_book_outlined
+                                          : call?.kind == 'group'
+                                          ? Icons.groups_2_outlined
+                                          : Icons.person_outline_rounded,
+                                      size: 39,
+                                    ),
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                calls.title,
+                                textAlign: TextAlign.center,
+                                textDirection:
+                                    Bidi.detectRtlDirectionality(calls.title)
+                                    ? TextDirection.rtl
+                                    : TextDirection.ltr,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                status,
+                                style: type.titleMedium?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              if (call?.kind != 'direct' &&
+                                  calls.peers.isNotEmpty) ...[
+                                const SizedBox(height: 18),
+                                Wrap(
+                                  spacing: 14,
+                                  runSpacing: 10,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    for (final peer in calls.peers)
+                                      Semantics(
+                                        label:
+                                            '${peer.identity?.displayName ?? 'Member'}, ${calls.speaking(peer.id)
+                                                ? 'speaking'
+                                                : calls.linked(peer.id)
+                                                ? 'connected'
+                                                : peer.state}',
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: calls.speaking(peer.id)
+                                                      ? colors.primary
+                                                      : Colors.transparent,
+                                                  width: 2,
+                                                ),
+                                              ),
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(
+                                                  2,
+                                                ),
+                                                child: MemberAvatar(
+                                                  identity: peer.identity,
+                                                  loadAvatar: photos,
+                                                  size: 41,
+                                                ),
+                                              ),
+                                            ),
+                                            SizedBox(
+                                              width: 80,
+                                              child: Text(
+                                                peer.identity?.displayName ??
+                                                    'Member',
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                textAlign: TextAlign.center,
+                                                style: type.labelSmall,
+                                              ),
+                                            ),
+                                            if (peer.state == 'invited')
+                                              Text(
+                                                'Invited',
+                                                style: type.labelSmall,
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                      SizedBox(
-                                        width: 80,
-                                        child: Text(
-                                          peer.identity?.displayName ??
-                                              'Member',
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: type.labelSmall,
-                                        ),
-                                      ),
-                                      if (peer.state == 'invited')
-                                        Text('Invited', style: type.labelSmall),
-                                    ],
+                                  ],
+                                ),
+                              ],
+                              if (calls.problem case final problem?)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    problem,
+                                    style: TextStyle(color: colors.error),
+                                    textAlign: TextAlign.center,
                                   ),
                                 ),
                             ],
                           ),
-                        ],
-                        if (calls.problem ?? error case final problem?)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              problem,
-                              style: TextStyle(color: colors.error),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        const SizedBox(height: 24),
+                        ),
                         if (incoming)
                           Wrap(
                             spacing: 30,
@@ -403,8 +482,8 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                           )
                         else if (call?.joined == true)
                           Wrap(
-                            spacing: 18,
-                            runSpacing: 12,
+                            spacing: 8,
+                            runSpacing: 14,
                             alignment: WrapAlignment.center,
                             children: [
                               if (!calls.prepared)
@@ -431,14 +510,12 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                                   label: 'Audio output',
                                   icon: Icons.volume_up_outlined,
                                   onTap: _chooseOutputs,
-                                  selected: outputs != null,
                                 ),
                               if (call!.kind != 'direct')
                                 VoiceControl(
                                   label: 'Invite',
                                   icon: Icons.person_add_alt_1_outlined,
                                   onTap: _chooseMembers,
-                                  selected: options != null,
                                 ),
                               VoiceControl(
                                 label: calls.connected ? 'Leave' : 'Cancel',
@@ -452,72 +529,6 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                           )
                         else
                           const CircularProgressIndicator(),
-                        if (outputs case final devices?) ...[
-                          const SizedBox(height: 12),
-                          if (devices.isEmpty)
-                            const Text('Using the Android audio output'),
-                          Wrap(
-                            spacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              for (final device in devices)
-                                OutlinedButton(
-                                  onPressed: working
-                                      ? null
-                                      : () => _command(() async {
-                                          await calls.output(device.deviceId);
-                                          if (mounted) {
-                                            setState(() => outputs = null);
-                                          }
-                                        }),
-                                  child: Text(
-                                    device.label.isEmpty
-                                        ? device.deviceId
-                                        : device.label,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                        if (options case final members?) ...[
-                          const SizedBox(height: 14),
-                          Text(
-                            'Invite conversation members',
-                            style: type.titleMedium,
-                          ),
-                          if (members.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(10),
-                              child: Text(
-                                'No other members are available to invite.',
-                              ),
-                            ),
-                          for (final member in members)
-                            CheckboxListTile(
-                              title: Text(member.identity.displayName),
-                              value: selection.contains(member.identity.id),
-                              onChanged: (enabled) => setState(() {
-                                if (enabled == true && selection.length < 3) {
-                                  selection.add(member.identity.id);
-                                }
-                                if (enabled == false) {
-                                  selection.remove(member.identity.id);
-                                }
-                              }),
-                            ),
-                          if (members.isNotEmpty)
-                            FilledButton(
-                              onPressed: selection.isEmpty || working
-                                  ? null
-                                  : () => _command(() async {
-                                      await calls.invite(selection.toList());
-                                      if (mounted) {
-                                        setState(() => options = null);
-                                      }
-                                    }),
-                              child: const Text('Send invitations'),
-                            ),
-                        ],
                       ],
                     ),
                   ),
@@ -548,31 +559,42 @@ class VoiceControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton.filled(
-          tooltip: label,
-          isSelected: selected,
-          onPressed: onTap,
-          style: IconButton.styleFrom(
-            minimumSize: const Size.square(55),
-            backgroundColor: destructive
-                ? colors.error
-                : prominent
-                ? colors.primary
-                : colors.surfaceContainerHighest,
-            foregroundColor: destructive
-                ? colors.onError
-                : prominent
-                ? colors.onPrimary
-                : colors.onSurfaceVariant,
+    return SizedBox(
+      width: 64,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton.filled(
+            tooltip: label,
+            isSelected: selected,
+            onPressed: onTap,
+            style: IconButton.styleFrom(
+              minimumSize: const Size.square(55),
+              backgroundColor: destructive
+                  ? colors.error
+                  : prominent
+                  ? colors.primary
+                  : selected
+                  ? colors.primaryContainer
+                  : colors.surfaceContainerHighest,
+              foregroundColor: destructive
+                  ? colors.onError
+                  : prominent
+                  ? colors.onPrimary
+                  : selected
+                  ? colors.onPrimaryContainer
+                  : colors.onSurfaceVariant,
+            ),
+            icon: Icon(icon),
           ),
-          icon: Icon(icon),
-        ),
-        const SizedBox(height: 5),
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
-      ],
+          const SizedBox(height: 5),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
+      ),
     );
   }
 }

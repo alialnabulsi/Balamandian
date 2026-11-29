@@ -1,54 +1,80 @@
 import 'package:flutter/material.dart';
 
 import '../../core/ui/brand.dart';
+import '../../core/ui/buttons/app_icon_button.dart';
+import '../../core/ui/navigation/app_motion.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
 
 class AiHeader extends StatelessWidget {
-  const AiHeader({super.key, required this.onHistory, required this.onNew});
+  const AiHeader({
+    super.key,
+    required this.onBack,
+    required this.onHistory,
+    required this.onNew,
+  });
 
-  final VoidCallback onHistory, onNew;
+  final VoidCallback onBack, onHistory, onNew;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 3, 8, 3),
-            child: Row(
-              spacing: 8,
-              children: [
-                const UniversityCrest(size: 25, decorative: true),
-                Expanded(
-                  child: Text(
-                    'Balamandian AI',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+  Widget build(BuildContext context) => SizedBox(
+    height: kToolbarHeight,
+    child: AppScreenHeader(
+      primary: false,
+      title: 'AI Assistant',
+      titleLeading: const UniversityCrest(size: 24, decorative: true),
+      onBack: onBack,
+      actions: [
+        AppIconButton(
+          tooltip: 'Conversation history',
+          onPressed: onHistory,
+          icon: Icons.history_rounded,
+        ),
+        AppIconButton(
+          tooltip: 'New chat',
+          onPressed: onNew,
+          icon: Icons.edit_note_rounded,
+        ),
+      ],
+    ),
+  );
+}
+
+class AiReadingControl extends StatelessWidget {
+  const AiReadingControl({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.alignment = Alignment.center,
+  });
+
+  final bool visible;
+  final Widget child;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(end: visible ? 1 : 0),
+    duration: reduceAppMotion(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 150),
+    curve: Curves.easeOut,
+    child: child,
+    builder: (context, factor, child) => ClipRect(
+      child: Align(
+        alignment: alignment,
+        heightFactor: factor,
+        child: factor == 0
+            ? null
+            : ExcludeFocus(
+                excluding: !visible,
+                child: ExcludeSemantics(
+                  excluding: !visible,
+                  child: IgnorePointer(ignoring: !visible, child: child),
                 ),
-                IconButton(
-                  tooltip: 'Conversation history',
-                  onPressed: onHistory,
-                  icon: const Icon(Icons.history_rounded),
-                ),
-                IconButton(
-                  tooltip: 'New chat',
-                  onPressed: onNew,
-                  icon: const Icon(Icons.edit_note_rounded),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-        ],
+              ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class AiThreadNotice extends StatelessWidget {

@@ -22,8 +22,12 @@ class AcademicSpace {
   final bool joined, canJoin;
   final CommunityImage? image;
   bool get official => kind == 'channel';
-  String get affiliation =>
-      official ? department ?? '' : '$courseCode · $courseName';
+  String get affiliation => official
+      ? department ?? ''
+      : [
+          ?courseCode,
+          ?courseName,
+        ].where((value) => value.isNotEmpty).join(' · ');
 }
 
 class AcademicCourse {

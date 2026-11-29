@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../themes/app_tokens.dart';
 import '../../themes/shell_tokens.dart';
+import '../navigation/app_motion.dart';
 import 'app_quick_action.dart';
 
 @immutable
@@ -54,13 +55,7 @@ class _ExpandableQuickActionsState extends State<ExpandableQuickActions> {
     final screen = MediaQuery.sizeOf(context);
     final center = anchor.localToGlobal(anchor.size.center(Offset.zero));
     final insets = Offset(screen.width - center.dx, screen.height - center.dy);
-    final reduced =
-        MediaQuery.disableAnimationsOf(context) ||
-        WidgetsBinding
-            .instance
-            .platformDispatcher
-            .accessibilityFeatures
-            .reduceMotion;
+    final reduced = reduceAppMotion(context);
     final navigator = Navigator.of(context, rootNavigator: true);
     void dismiss([QuickAction? action]) {
       if (_route?.isCurrent == true) navigator.pop(action);

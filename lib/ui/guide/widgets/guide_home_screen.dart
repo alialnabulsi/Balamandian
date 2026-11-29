@@ -38,27 +38,30 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _model,
     builder: (context, _) => GuideFrame(
-      title: 'Guide',
+      title: 'University Guide',
+      actions: [
+        IconButton(
+          tooltip: 'Saved articles',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => GuideSavedScreen(session: widget.session),
+            ),
+          ),
+          icon: const Icon(Icons.bookmarks_outlined),
+        ),
+      ],
       session: widget.session,
       onRefresh: _model.load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppTokens.gutter),
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'University Guide',
-              style: Theme.of(context).textTheme.headlineMedium,
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              alignment: AlignmentDirectional.centerStart,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Official university information, in one place.',
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => GuideSearchScreen(session: widget.session),
@@ -67,17 +70,7 @@ class _GuideHomeScreenState extends State<GuideHomeScreen> {
             icon: const Icon(Icons.search_rounded),
             label: const Text('Search the Guide'),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => GuideSavedScreen(session: widget.session),
-              ),
-            ),
-            icon: const Icon(Icons.bookmarks_outlined),
-            label: const Text('Saved articles'),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           if (_model.loading)
             const GuideLoading()
           else if (_model.error case final String message)

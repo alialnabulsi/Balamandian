@@ -28,12 +28,10 @@ class NotesFolderTile extends StatelessWidget {
               : Icons.folder_outlined,
         ),
         title: Text(folder.name),
-        subtitle: folder.playground
-            ? const Text('Permanent · notes without a folder')
-            : null,
+        subtitle: folder.playground ? const Text('Unfiled notes') : null,
         onTap: enabled ? onOpen : null,
         trailing: folder.playground
-            ? null
+            ? const Icon(Icons.chevron_right_rounded)
             : PopupMenuButton<String>(
                 tooltip: 'Actions for folder ${folder.name}',
                 enabled: enabled,

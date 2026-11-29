@@ -15,6 +15,7 @@ class ReportTile extends StatelessWidget {
   final bool busy;
   @override
   Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
     child: ListTile(
       isThreeLine: true,
       leading: Icon(
@@ -22,7 +23,8 @@ class ReportTile extends StatelessWidget {
       ),
       title: Text(report.title),
       subtitle: Text(
-        '${report.type.toUpperCase()} - ${report.statusLabel}\n${MaterialLocalizations.of(context).formatCompactDate(report.createdAt.toLocal())}',
+        '${report.type == 'found' ? 'Found' : 'Lost'} · ${report.statusLabel}\n'
+        '${MaterialLocalizations.of(context).formatCompactDate(report.createdAt.toLocal())}',
       ),
       onTap: busy ? null : onOpen,
       trailing: report.active

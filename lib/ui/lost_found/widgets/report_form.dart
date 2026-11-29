@@ -54,10 +54,9 @@ class _ReportFormState extends State<ReportForm> {
   }
 
   Future<void> _save() async {
-    if (!model.busy &&
-        _form.currentState!.validate() &&
-        await model.submit(_title.text, _description.text) &&
-        mounted) {
+    if (model.busy || !_form.currentState!.validate()) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (await model.submit(_title.text, _description.text) && mounted) {
       Navigator.pop(context, true);
     }
   }
@@ -69,20 +68,21 @@ class _ReportFormState extends State<ReportForm> {
       canPop: !model.busy,
       child: AlertDialog(
         scrollable: true,
-        title: Text('Report ${widget.type.toUpperCase()}'),
+        title: Text(
+          widget.type == 'lost' ? 'Report a lost item' : 'Report a found item',
+        ),
         content: Form(
           key: _form,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Private to your account and authorized OSA review. No public listing or direct matching.',
-              ),
               TextFormField(
                 controller: _title,
                 enabled: !model.busy,
                 maxLength: 160,
+                textInputAction: TextInputAction.next,
+                textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(labelText: 'Title *'),
                 onChanged: (_) => model.changed(),
                 validator: (s) => s == null || s.trim().isEmpty
@@ -95,10 +95,11 @@ class _ReportFormState extends State<ReportForm> {
                 controller: _description,
                 enabled: !model.busy,
                 maxLength: 4000,
+                textCapitalization: TextCapitalization.sentences,
                 minLines: 3,
                 maxLines: 6,
                 decoration: const InputDecoration(
-                  labelText: 'Private description (optional)',
+                  labelText: 'Description (optional)',
                 ),
                 onChanged: (_) => model.changed(),
               ),
@@ -116,15 +117,16 @@ class _ReportFormState extends State<ReportForm> {
                     ? null
                     : model.upload,
                 icon: const Icon(Icons.attach_file),
-                label: const Text('Add optional image / PDF'),
+                label: const Text('Attach image or PDF'),
               ),
               if (model.error != null)
                 Text(
                   model.error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              const SizedBox(height: 12),
               const Text(
-                'Submission is saved in a private review queue. OSA notification delivery is not currently configured.',
+                'Your report is saved privately for authorized university review. OSA notifications are currently unavailable.',
               ),
             ],
           ),

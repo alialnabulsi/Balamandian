@@ -3,17 +3,17 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
 import '../../../domain/models/profile_models.dart';
-import '../../community/view_models/community_composer_model.dart';
 import '../../community/widgets/community_actions.dart';
 import '../../core/ui/avatars/member_avatar.dart';
 import '../../core/ui/feedback/content_state.dart';
 import '../../profile/view_models/member_list_view_model.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
+import 'conversation_photo_picker.dart';
 import 'messaging_inbox.dart';
 import 'messaging_scope.dart';
 
@@ -41,17 +41,19 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
   final selected = <String, PublicUserIdentity>{};
   final groupId = CommunityRepository.newId();
   List<Conversation> recent = [];
+  List<UserProfile> connections = const [];
   String? next;
   Timer? debounce;
   Uint8List? groupPhoto;
   String? photoType;
   CommunityImage? uploaded;
-  bool busy = false, loadingRecent = false;
+  bool busy = false, picking = false, loadingRecent = false;
   double? progress;
   int generation = 0;
   String? operationId, destinationId;
   bool get selectMultiple => widget.group || widget.invitation != null;
   bool get sendingContent => widget.post != null || widget.forward != null;
+  bool get directPicker => !selectMultiple && !sendingContent;
 
   @override
   void initState() {
@@ -62,7 +64,7 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
       kind: MemberListKind.discover,
     );
     unawaited(members.load(refresh: true));
-    if (sendingContent) unawaited(_recent());
+    if (!selectMultiple) unawaited(_recent());
   }
 
   Future<void> _recent({bool more = false}) async {
@@ -70,17 +72,25 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
     final current = ++generation;
     setState(() => loadingRecent = true);
     try {
+      final query = search.text.trim();
+      final contacts = directPicker && !more ? _connections(query) : null;
       final page = await scope.session.repository.conversations(
-        search: search.text.trim(),
+        search: query,
         cursor: more ? next : null,
+        kind: directPicker ? 'direct' : null,
       );
+      final priority = await contacts;
+
       if (mounted && current == generation) {
         setState(() {
           recent = [
             if (more) ...recent,
-            ...page.items.where((row) => row.canWrite && !row.pending),
+            ...page.items.where(
+              (row) => directPicker || row.canWrite && !row.pending,
+            ),
           ];
           next = page.next;
+          if (priority != null) connections = priority;
         });
       }
     } catch (e) {
@@ -94,32 +104,32 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
     }
   }
 
+  Future<List<UserProfile>> _connections(String query) async {
+    final profiles = scope.profiles;
+    final user = profiles.currentUserId;
+    if (user == null) return const [];
+    final pages = await Future.wait([
+      for (final kind in [MemberListKind.followers, MemberListKind.following])
+        profiles
+            .members(kind: kind, userId: user, search: query)
+            .then((page) => page.items, onError: (Object _) => <UserProfile>[]),
+    ]);
+    return pages.expand((items) => items).toList();
+  }
+
   Future<void> _photo() async {
+    if (picking || busy) return;
+    setState(() => picking = true);
     await communityCommand(context, () async {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 85,
-        requestFullMetadata: false,
-      );
-      if (file == null || !mounted) return;
-      if (await file.length() > 8000000) {
-        throw const CommunityFailure('Choose a photo smaller than 8 MB.');
-      }
-      final bytes = await file.readAsBytes();
-      final type = CommunityComposerModel.imageType(bytes);
-      if (type == null) {
-        throw const CommunityFailure('Choose a JPEG, PNG or WebP photo.');
-      }
-      if (mounted) {
-        setState(() {
-          groupPhoto = bytes;
-          photoType = type;
-          uploaded = null;
-        });
-      }
+      final photo = await pickConversationPhoto();
+      if (!mounted || photo == null) return;
+      setState(() {
+        groupPhoto = photo.bytes;
+        photoType = photo.mime;
+        uploaded = null;
+      });
     });
+    if (mounted) setState(() => picking = false);
   }
 
   Future<void> choose({String? member, String? thread}) async {
@@ -157,11 +167,12 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
   }
 
   Future<void> finish() async {
-    if (busy) return;
+    if (busy || picking) return;
     if (widget.group && title.text.trim().length < 2) {
       communityFeedback(context, 'Give the group a name.');
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => busy = true);
     await communityCommand(context, () async {
       final repo = scope.session.repository;
@@ -212,23 +223,21 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AppBar(
-        title: Text(
-          widget.group
-              ? 'New private group'
-              : widget.invitation != null
-              ? 'Invite members'
-              : widget.post != null
-              ? 'Send post'
-              : widget.forward != null
-              ? 'Forward message'
-              : 'New conversation',
-        ),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AppScreenHeader(
+        title: widget.group
+            ? 'New private group'
+            : widget.invitation != null
+            ? 'Invite members'
+            : widget.post != null
+            ? 'Send post'
+            : widget.forward != null
+            ? 'Forward message'
+            : 'New message',
       ),
       body: SafeArea(
+        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
@@ -244,16 +253,9 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                       title: title,
                       description: description,
                       photo: groupPhoto,
-                      onPhoto: busy ? null : _photo,
-                    ),
-                  if (!selectMultiple && !sendingContent)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: FilledButton.tonalIcon(
-                        onPressed: () => context.push('/messages/new-group'),
-                        icon: const Icon(Icons.group_add_outlined),
-                        label: const Text('Create private group'),
-                      ),
+                      onPhoto: busy || picking ? null : _photo,
+                      picking: picking,
+                      enabled: !busy,
                     ),
                   if (widget.post != null)
                     Padding(
@@ -279,8 +281,15 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                         : 'Search members',
                     onChanged: (value) {
                       members.searchChanged(value);
-                      if (sendingContent) {
+                      if (!selectMultiple) {
                         debounce?.cancel();
+                        generation++;
+                        setState(() {
+                          recent = [];
+                          connections = const [];
+                          next = null;
+                          loadingRecent = true;
+                        });
                         debounce = Timer(
                           const Duration(milliseconds: 320),
                           () => unawaited(_recent()),
@@ -308,8 +317,10 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                     ),
                   if (busy || loadingRecent)
                     LinearProgressIndicator(value: progress),
-                  if (sendingContent && recent.isNotEmpty) ...[
-                    const RecipientSection(title: 'Conversations'),
+                  if (!selectMultiple && recent.isNotEmpty) ...[
+                    RecipientSection(
+                      title: directPicker ? 'Recent contacts' : 'Conversations',
+                    ),
                     for (final thread in recent)
                       ConversationRow(
                         thread: thread,
@@ -321,9 +332,35 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                         child: const Text('More conversations'),
                       ),
                   ],
-                  if (sendingContent || selectMultiple)
+                  if (directPicker) ...[
+                    if (connections.any(
+                      (person) => !recent.any(
+                        (thread) => thread.peer?.id == person.identity.id,
+                      ),
+                    )) ...[
+                      const RecipientSection(title: 'Your connections'),
+                      for (final identity in {
+                        for (final row in connections)
+                          if (!recent.any(
+                            (thread) => thread.peer?.id == row.identity.id,
+                          ))
+                            row.identity.id: row.identity,
+                      }.values)
+                        RecipientRow(
+                          member: identity,
+                          selectable: false,
+                          selected: false,
+                          onTap: busy
+                              ? null
+                              : () => choose(member: identity.id),
+                        ),
+                    ],
+                    const RecipientSection(title: 'University members'),
+                  ] else
                     const RecipientSection(title: 'Members'),
-                  if (members.loading && members.items.isEmpty)
+                  if ((members.loading || members.searching) &&
+                      (members.items.isEmpty ||
+                          members.search != members.currentSearch))
                     const MessagingSkeleton(),
                   if (members.error != null)
                     ContentState(
@@ -333,6 +370,7 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                       compact: true,
                     ),
                   if (!members.loading &&
+                      !members.searching &&
                       members.error == null &&
                       members.items.isEmpty)
                     const ContentState(
@@ -341,27 +379,41 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                       icon: Icons.person_search_outlined,
                       compact: true,
                     ),
-                  for (final row in members.items)
-                    RecipientRow(
-                      member: row.identity,
-                      selectable: selectMultiple,
-                      selected: selected.containsKey(row.identity.id),
-                      onTap: busy
-                          ? null
-                          : () {
-                              if (!selectMultiple) {
-                                unawaited(choose(member: row.identity.id));
-                                return;
-                              }
-                              setState(() {
-                                if (selected.containsKey(row.identity.id)) {
-                                  selected.remove(row.identity.id);
-                                } else if (selected.length < 49) {
-                                  selected[row.identity.id] = row.identity;
+                  if (!members.searching ||
+                      members.search.trim() == members.currentSearch)
+                    for (final row in members.items.where(
+                      (row) =>
+                          !row.isSelf &&
+                          (!directPicker ||
+                              !connections.any(
+                                    (person) =>
+                                        person.identity.id == row.identity.id,
+                                  ) &&
+                                  !recent.any(
+                                    (thread) =>
+                                        thread.peer?.id == row.identity.id,
+                                  )),
+                    ))
+                      RecipientRow(
+                        member: row.identity,
+                        selectable: selectMultiple,
+                        selected: selected.containsKey(row.identity.id),
+                        onTap: busy
+                            ? null
+                            : () {
+                                if (!selectMultiple) {
+                                  unawaited(choose(member: row.identity.id));
+                                  return;
                                 }
-                              });
-                            },
-                    ),
+                                setState(() {
+                                  if (selected.containsKey(row.identity.id)) {
+                                    selected.remove(row.identity.id);
+                                  } else if (selected.length < 49) {
+                                    selected[row.identity.id] = row.identity;
+                                  }
+                                });
+                              },
+                      ),
                   if (members.hasMore)
                     TextButton(
                       onPressed: members.loading ? null : members.load,
@@ -377,10 +429,17 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
           ? SafeArea(
               minimum: const EdgeInsets.fromLTRB(16, 5, 16, 10),
               child: FilledButton(
-                onPressed: busy || (!widget.group && selected.isEmpty)
+                onPressed:
+                    busy || picking || (!widget.group && selected.isEmpty)
                     ? null
                     : finish,
-                child: Text(widget.group ? 'Create group' : 'Send invitations'),
+                child: Text(
+                  busy
+                      ? 'Working…'
+                      : widget.group
+                      ? 'Create group'
+                      : 'Send invitations',
+                ),
               ),
             )
           : null,
@@ -440,39 +499,32 @@ class GroupIdentityFields extends StatelessWidget {
     required this.description,
     required this.photo,
     required this.onPhoto,
+    this.picking = false,
+    this.enabled = true,
   });
   final TextEditingController title, description;
   final Uint8List? photo;
   final VoidCallback? onPhoto;
+  final bool picking, enabled;
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
-        TextButton.icon(
+        ConversationPhotoPicker(
+          subject: 'group',
+          icon: Icons.groups_outlined,
+          photo: photo,
+          loading: picking,
           onPressed: onPhoto,
-          icon: photo == null
-              ? const Icon(Icons.add_photo_alternate_outlined)
-              : ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.memory(
-                    photo!,
-                    height: 40,
-                    width: 40,
-                    fit: BoxFit.cover,
-                    cacheWidth: 100,
-                  ),
-                ),
-          label: Text(photo == null ? 'Add group image' : 'Change group image'),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
         TextField(
           controller: title,
+          enabled: enabled,
+          textInputAction: TextInputAction.next,
           maxLength: 80,
           textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: colors.surfaceContainerLow,
+          decoration: const InputDecoration(
             labelText: 'Group name',
             counterText: '',
           ),
@@ -480,6 +532,7 @@ class GroupIdentityFields extends StatelessWidget {
         const SizedBox(height: 10),
         TextField(
           controller: description,
+          enabled: enabled,
           maxLength: 420,
           minLines: 1,
           maxLines: 3,

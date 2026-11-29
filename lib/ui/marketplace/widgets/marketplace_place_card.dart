@@ -99,14 +99,11 @@ class MarketplacePlaceCard extends StatelessWidget {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 64),
-                    child: TextButton.icon(
-                      onPressed: onOpen,
-                      label: const Text('View details'),
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                      iconAlignment: IconAlignment.end,
-                    ),
+                  child: TextButton.icon(
+                    onPressed: onOpen,
+                    label: const Text('View details'),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    iconAlignment: IconAlignment.end,
                   ),
                 ),
               ],

@@ -7,6 +7,9 @@ import 'package:balamandian/domain/models/ai_conversation.dart';
 import 'package:balamandian/routing/guide_ai_links.dart';
 import 'package:balamandian/ui/ai_assistant/view_models/ai_assistant_view_model.dart';
 import 'package:balamandian/ui/ai_assistant/widgets/ai_assistant_screen.dart';
+import 'package:balamandian/ui/ai_assistant/widgets/ai_composer.dart';
+import 'package:balamandian/ui/core/ui/navigation/app_bottom_bar.dart';
+import 'package:balamandian/ui/core/ui/navigation/balamandian_top_bar.dart';
 import 'package:balamandian/ui/ai_assistant/widgets/ai_markdown.dart';
 import 'package:balamandian/ui/ai_assistant/widgets/ai_markdown_document.dart';
 import 'package:balamandian/ui/core/themes/app_theme.dart';
@@ -34,7 +37,7 @@ Future<void> screenshot(
 ) async {
   if (!capture) return;
   await tester.runAsync(() async {
-    final context = tester.element(find.byType(UniversityCrest).first);
+    final context = tester.element(find.byType(AiAssistantScreen).first);
     await precacheImage(AssetImage(StartupAssets.image('uob-logo')), context);
   });
   await tester.pump();
@@ -177,7 +180,7 @@ void main() {
         location: aiLocation(articleId: articleId),
         size: const Size(320, 654),
       );
-      expect(find.text('Balamandian AI'), findsOneWidget);
+      expect(find.text('AI Assistant'), findsOneWidget);
       expect(find.text('Guide article attached'), findsOneWidget);
       expect(ui.repo.created, 0);
       await screenshot(tester, ui.boundary, '01-welcome-guide-context');
@@ -393,10 +396,17 @@ void main() {
       await tester.tap(find.text('Registrar questions'));
       await tester.pumpAndSettle();
       expect(find.text('Latest question'), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 160));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Load earlier messages'));
       await tester.pumpAndSettle();
       expect(repo.fetched, contains((chatId, 'turn-cursor')));
       expect(ui.model.turns.map((turn) => turn.number), [1, 2]);
+      final latest = find.byTooltip('Scroll to latest message');
+      if (latest.evaluate().isNotEmpty) {
+        await tester.tap(latest);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byTooltip('Conversation history'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Conversation options').first);
@@ -572,7 +582,7 @@ void main() {
       await tester.tap(find.byTooltip('Send message'));
       await tester.pumpAndSettle();
       final request = repo.requests.single..start();
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, 480));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 68));
       await tester.pumpAndSettle();
       final scrollable = find
           .descendant(
@@ -595,6 +605,21 @@ void main() {
       expect(
         tester.state<ScrollableState>(scrollable).position.extentAfter,
         lessThan(2),
+      );
+      final beginning = find.text('New information', findRichText: true);
+      await tester.ensureVisible(beginning);
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      expect(viewport.contains(tester.getCenter(beginning)), isTrue);
+      repo.complete(
+        '## New information\n\n${List.filled(100, 'More information.').join(' ')}',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getRect(find.byType(CustomScrollView))
+            .contains(tester.getCenter(beginning)),
+        isTrue,
       );
       expect(ui.repo.requests, hasLength(1));
     },
@@ -686,7 +711,7 @@ void main() {
   );
 
   testWidgets(
-    'real app shell keeps quick actions clear of the keyboard-open composer',
+    'the focused AI shell has one header and a full-width keyboard-safe composer',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 760);
@@ -739,8 +764,14 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 265);
       await tester.pumpAndSettle();
       final submit = tester.getRect(find.byTooltip('Send message'));
-      final quickActions = tester.getRect(find.byTooltip('Open quick actions'));
-      expect(submit.overlaps(quickActions), isFalse);
+      expect(find.byTooltip('Open quick actions'), findsNothing);
+      expect(find.byType(BalamandianTopBar), findsNothing);
+      expect(find.byType(AppBottomBar), findsNothing);
+      expect(find.byType(UniversityCrest), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(AiComposer)).width,
+        tester.view.physicalSize.width,
+      );
       expect(submit.bottom, lessThan(760 - 265));
     },
   );

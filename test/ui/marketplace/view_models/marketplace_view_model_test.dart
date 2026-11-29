@@ -9,6 +9,28 @@ import '../../../marketplace_test_support.dart';
 
 void main() {
   test(
+    'filtering updates during initialization still completes Places loading',
+    () async {
+      final repo = FakeMarketplaceRepository(populated: true, withPosts: true);
+      final unfiltered = Completer<MarketplacePage<MarketplacePost>>();
+      repo.onPosts = (_) => unfiltered.future;
+      final model = MarketplaceViewModel(repository: repo);
+      addTearDown(model.dispose);
+
+      final pending = model.initialize();
+      repo.onPosts = (_) async => marketPage([repo.postsData.last]);
+      await model.selectPostType('advertisement');
+      unfiltered.complete(marketPage(repo.postsData));
+      await pending;
+
+      expect(model.state.loading, isFalse);
+      expect(model.state.places, isNotEmpty);
+      expect(model.state.categories, isNotEmpty);
+      expect(model.state.posts.single.type, 'advertisement');
+    },
+  );
+
+  test(
     'initial attachment loads once and exposes immutable renderable state',
     () async {
       final repo = FakeMarketplaceRepository(populated: true),

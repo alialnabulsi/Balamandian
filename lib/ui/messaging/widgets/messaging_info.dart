@@ -12,6 +12,7 @@ import '../../community/widgets/community_actions.dart';
 import '../../core/ui/avatars/member_avatar.dart';
 import '../../core/ui/feedback/content_state.dart';
 import 'chat_thread.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
 import 'messaging_inbox.dart';
 import 'messaging_recipient.dart';
 import 'messaging_scope.dart';
@@ -781,7 +782,7 @@ class _MessagingPrivacyState extends State<MessagingPrivacy> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Theme.of(context).colorScheme.surface,
-    appBar: AppBar(title: const Text('Messaging privacy')),
+    appBar: const AppScreenHeader(title: 'Messaging privacy'),
     body: SafeArea(
       child: FutureBuilder(
         future: request,
@@ -813,7 +814,6 @@ class _MessagingPrivacyState extends State<MessagingPrivacy> {
                 options: audiences,
                 onSelected: busy ? null : (value) => _set('invitations', value),
               ),
-              const RecipientSection(title: 'What others can see'),
               if (values['calling'] case final String calling)
                 MessagingChoice(
                   title: 'Incoming voice calls',
@@ -825,6 +825,7 @@ class _MessagingPrivacyState extends State<MessagingPrivacy> {
                   },
                   onSelected: busy ? null : (value) => _set('calling', value),
                 ),
+              const RecipientSection(title: 'What others can see'),
               SwitchListTile(
                 title: const Text('Online and typing indicators'),
                 subtitle: const Text('Show status in eligible conversations.'),

@@ -1,6 +1,8 @@
 import 'community.dart';
 import 'profile_models.dart';
 
+typedef VoiceAudioRoute = ({String id, String label, String kind});
+
 class VoiceCall {
   VoiceCall(CommunityJson data)
     : id = data['id'] as String,

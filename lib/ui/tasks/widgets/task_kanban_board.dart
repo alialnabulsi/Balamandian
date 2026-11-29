@@ -136,7 +136,7 @@ class _TaskKanbanBoardState extends State<TaskKanbanBoard>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      final width = constraints.maxWidth >= 340 && scale <= 1.25
+      final width = constraints.maxWidth >= 520 && scale <= 1.25
           ? (constraints.maxWidth - 24) / 3
           : (156 * scale.clamp(1.0, 1.6)).clamp(156.0, 280.0);
       return Listener(
@@ -154,7 +154,7 @@ class _TaskKanbanBoardState extends State<TaskKanbanBoard>
         },
         child: Scrollbar(
           controller: _horizontal,
-          thumbVisibility: false,
+          thumbVisibility: constraints.maxWidth < width * 3 + 24,
           child: SingleChildScrollView(
             key: _viewport,
             controller: _horizontal,

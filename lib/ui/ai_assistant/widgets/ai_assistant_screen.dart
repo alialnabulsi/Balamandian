@@ -7,7 +7,8 @@ import '../../../data/services/external_url_service.dart';
 import '../../../domain/models/ai_conversation.dart';
 import '../../../routing/guide_ai_links.dart';
 import '../../core/ui/feedback/content_state.dart';
-import '../../core/ui/navigation/bottom_chrome_scope.dart';
+import '../../core/ui/navigation/app_motion.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
 import '../view_models/ai_assistant_view_model.dart';
 import 'ai_composer.dart';
 import 'ai_header.dart';
@@ -25,8 +26,12 @@ GoRoute aiAssistantRoute({
   Widget screen(BuildContext context, GoRouterState state) {
     final id = state.pathParameters['conversationId'];
     if (id != null && !aiIdentifier.hasMatch(id)) {
-      return Center(
-        child: ContentState(
+      return Scaffold(
+        appBar: AppScreenHeader(
+          title: 'AI Assistant',
+          onBack: () => backTo(context, '/'),
+        ),
+        body: ContentState(
           title: 'Conversation unavailable',
           message: 'Open a conversation from your history.',
           icon: Icons.chat_bubble_outline_rounded,
@@ -48,10 +53,19 @@ GoRoute aiAssistantRoute({
 
   return GoRoute(
     path: 'ai',
-    builder: (context, state) => state.uri.path == '/ai'
-        ? screen(context, state)
-        : const SizedBox.shrink(),
-    routes: [GoRoute(path: 'conversations/:conversationId', builder: screen)],
+    pageBuilder: (context, state) => appContentPage(
+      state,
+      state.uri.path == '/ai'
+          ? screen(context, state)
+          : const SizedBox.shrink(),
+    ),
+    routes: [
+      GoRoute(
+        path: 'conversations/:conversationId',
+        pageBuilder: (context, state) =>
+            appContentPage(state, screen(context, state)),
+      ),
+    ],
   );
 }
 
@@ -81,6 +95,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final _focus = FocusNode();
   late final AppLifecycleListener _lifecycle;
   bool _opened = false;
+  bool _reading = false;
   late int _sessionVersion;
 
   AiAssistantViewModel get model => widget.model;
@@ -90,6 +105,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     super.initState();
     _sessionVersion = model.sessionVersion;
     model.addListener(_syncDraft);
+    _focus.addListener(_focusChanged);
     _lifecycle = AppLifecycleListener(onResume: _resume);
     _openRoute(refresh: true);
   }
@@ -105,6 +121,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   void _openRoute({bool refresh = false}) {
     _opened = false;
+    _reading = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
@@ -149,6 +166,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     _focus.requestFocus();
   }
 
+  void _focusChanged() {
+    if (mounted && _reading) setState(() {});
+  }
+
   Future<void> _send() async {
     final before = widget.conversationId;
     final locale = aiLocale(_controller.text, Localizations.localeOf(context));
@@ -160,6 +181,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   void _new() {
     _focus.unfocus();
+    if (_reading) setState(() => _reading = false);
     model.resetDraft();
     context.go(aiLocation());
   }
@@ -173,6 +195,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      sheetAnimationStyle: accessibleOverlayMotion(context),
       builder: (_) => AiHistorySheet(model: model, session: session),
     );
     if (!mounted || choice == null || model.sessionVersion != session) return;
@@ -195,6 +218,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      sheetAnimationStyle: accessibleOverlayMotion(context),
       builder: (_) => ListenableBuilder(
         listenable: model,
         builder: (context, _) => model.sessionVersion != session
@@ -228,6 +252,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     _lifecycle.dispose();
     model.removeListener(_syncDraft);
     _controller.dispose();
+    _focus.removeListener(_focusChanged);
     _focus.dispose();
     super.dispose();
   }
@@ -241,97 +266,108 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       final turns = model.turns;
       final run = model.run;
       final error = model.threadError;
-      return Material(
-        color: colors.surface,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AiHeader(onNew: _new, onHistory: _history),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: model.loadingThread && turns.isEmpty && run == null
-                      ? const Center(
-                          child: CircularProgressIndicator(
-                            semanticsLabel: 'Loading conversation',
-                          ),
-                        )
-                      : error != null && turns.isEmpty && run == null
-                      ? Center(
-                          child: ContentState(
-                            title: 'Couldn’t open conversation',
-                            message: error,
-                            icon: Icons.cloud_off_outlined,
-                            onRetry: () => model.open(
-                              widget.conversationId,
-                              refresh: true,
+      final showToolbar =
+          !_reading || turns.isEmpty && run == null || _focus.hasFocus;
+      return Scaffold(
+        backgroundColor: colors.surface,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AiReadingControl(
+                visible: showToolbar,
+                alignment: Alignment.topCenter,
+                child: AiHeader(
+                  onBack: () => backTo(context, '/'),
+                  onNew: _new,
+                  onHistory: _history,
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: model.loadingThread && turns.isEmpty && run == null
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              semanticsLabel: 'Loading conversation',
                             ),
+                          )
+                        : error != null && turns.isEmpty && run == null
+                        ? Center(
+                            child: ContentState(
+                              title: 'Couldn’t open conversation',
+                              message: error,
+                              icon: Icons.cloud_off_outlined,
+                              onRetry: () => model.open(
+                                widget.conversationId,
+                                refresh: true,
+                              ),
+                            ),
+                          )
+                        : turns.isEmpty &&
+                              run == null &&
+                              model.generationNotice == null
+                        ? AiWelcome(
+                            onSuggestion: _suggest,
+                            suggestions: widget.suggestions,
+                          )
+                        : AiTimeline(
+                            key: ValueKey(model.conversationId),
+                            model: model,
+                            turns: turns,
+                            onCitation: _citation,
+                            onLink: _external,
+                            onReading: (value) {
+                              if (mounted && value != _reading) {
+                                setState(() => _reading = value);
+                              }
+                            },
                           ),
-                        )
-                      : turns.isEmpty &&
-                            run == null &&
-                            model.generationNotice == null
-                      ? AiWelcome(
-                          onSuggestion: _suggest,
-                          suggestions: widget.suggestions,
-                        )
-                      : AiTimeline(
-                          key: ValueKey(model.conversationId),
-                          model: model,
-                          turns: turns,
-                          onCitation: _citation,
-                          onLink: _external,
-                        ),
-                ),
-              ),
-            ),
-            if (error != null && (turns.isNotEmpty || run != null))
-              AiThreadNotice(
-                message: error,
-                onRetry: () => model.open(widget.conversationId, refresh: true),
-              ),
-            if (model.actionError case final message?)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(message, style: TextStyle(color: colors.error)),
-                ),
-              ),
-            if (model.creating)
-              const LinearProgressIndicator(
-                semanticsLabel: 'Starting conversation',
-                minHeight: 2,
-              ),
-            SafeArea(
-              top: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: AiComposer(
-                    controller: _controller,
-                    focus: _focus,
-                    onChanged: model.setDraft,
-                    onSend: _send,
-                    onStop: model.stop,
-                    onRemoveContext: model.removeContext,
-                    hasContext: model.contextArticleId != null,
-                    working: run?.connected == true,
-                    canStop: run?.stopping != true,
-                    canSend:
-                        run == null &&
-                        !model.creating &&
-                        !model.loadingThread &&
-                        error == null,
-                    reserveQuickAction:
-                        BottomChromeScope.of(context) > 0 &&
-                        MediaQuery.sizeOf(context).width < 880,
                   ),
                 ),
               ),
-            ),
-          ],
+              if (error != null && (turns.isNotEmpty || run != null))
+                AiThreadNotice(
+                  message: error,
+                  onRetry: () =>
+                      model.open(widget.conversationId, refresh: true),
+                ),
+              if (model.actionError case final message?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(message, style: TextStyle(color: colors.error)),
+                  ),
+                ),
+              if (model.creating)
+                const LinearProgressIndicator(
+                  semanticsLabel: 'Starting conversation',
+                  minHeight: 2,
+                ),
+              SafeArea(
+                top: false,
+                child: AiComposer(
+                  controller: _controller,
+                  focus: _focus,
+                  onChanged: model.setDraft,
+                  onSend: _send,
+                  onStop: model.stop,
+                  onRemoveContext: model.removeContext,
+                  hasContext: model.contextArticleId != null,
+                  working: run?.connected == true,
+                  canStop: run?.stopping != true,
+                  canSend:
+                      run == null &&
+                      !model.creating &&
+                      !model.loadingThread &&
+                      error == null,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     },

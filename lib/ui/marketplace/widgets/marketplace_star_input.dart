@@ -16,13 +16,24 @@ class MarketplaceStarInput extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Your rating', style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 4),
-      Text(
-        rating == null
-            ? 'Tap a star to rate this place.'
-            : 'You rated this place $rating out of 5 stars.',
-        style: Theme.of(context).textTheme.bodyMedium,
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Your rating',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          if (rating != null)
+            PopupMenuButton<bool>(
+              tooltip: 'Rating options',
+              enabled: !pending,
+              onSelected: (_) => onRemove(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: true, child: Text('Remove my rating')),
+              ],
+            ),
+        ],
       ),
       Wrap(
         children: [
@@ -45,12 +56,6 @@ class MarketplaceStarInput extends StatelessWidget {
       ),
       if (pending)
         const LinearProgressIndicator(semanticsLabel: 'Saving your rating'),
-      if (rating != null)
-        TextButton.icon(
-          onPressed: pending ? null : onRemove,
-          icon: const Icon(Icons.delete_outline_rounded),
-          label: const Text('Remove my rating'),
-        ),
     ],
   );
 }

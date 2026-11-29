@@ -1,16 +1,18 @@
 import 'dart:async';
+
+import '../../core/ui/navigation/app_motion.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../domain/models/academic.dart';
-import '../../../domain/models/community.dart';
-import '../../community/view_models/community_composer_model.dart';
 import '../../community/widgets/community_actions.dart';
 import '../../core/ui/feedback/content_state.dart';
 import '../view_models/academic_model.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
+import 'conversation_photo_picker.dart';
 import 'messaging_inbox.dart';
 import 'messaging_scope.dart';
 
@@ -24,6 +26,7 @@ class _StudyRoomEditorState extends State<StudyRoomEditor> {
   late final model = AcademicModel(
     MessagingScope.of(context, listen: false).session.repository,
   );
+  late Future<bool> capability = model.canCreate();
   final title = TextEditingController();
   final description = TextEditingController();
   final form = GlobalKey<FormState>();
@@ -38,6 +41,7 @@ class _StudyRoomEditorState extends State<StudyRoomEditor> {
     final result = await showModalBottomSheet<AcademicCourse>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: accessibleOverlayMotion(context),
       useSafeArea: true,
       builder: (_) => AcademicCoursePicker(model: model),
     );
@@ -48,26 +52,11 @@ class _StudyRoomEditorState extends State<StudyRoomEditor> {
     if (picking) return;
     setState(() => picking = true);
     await communityCommand(context, () async {
-      final selected = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 85,
-        requestFullMetadata: false,
-      );
-      if (selected == null || !mounted) return;
-      if (await selected.length() > 8000000) {
-        throw const CommunityFailure('Choose a photo smaller than 8 MB.');
-      }
-      final bytes = await selected.readAsBytes();
-      final mime = CommunityComposerModel.imageType(bytes);
-      if (mime == null) {
-        throw const CommunityFailure('Choose a JPEG, PNG or WebP photo.');
-      }
-      if (mounted) {
+      final selected = await pickConversationPhoto();
+      if (mounted && selected != null) {
         setState(() {
-          photo = bytes;
-          type = mime;
+          photo = selected.bytes;
+          type = selected.mime;
           image = null;
         });
       }
@@ -76,12 +65,13 @@ class _StudyRoomEditorState extends State<StudyRoomEditor> {
   }
 
   Future<void> submit() async {
-    if (busy || !form.currentState!.validate()) return;
+    if (busy || picking || !form.currentState!.validate()) return;
     final selection = course;
     if (selection == null) {
       communityFeedback(context, 'Select a course first.');
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => busy = true);
     await communityCommand(context, () async {
       if (photo != null && image == null) {
@@ -111,88 +101,108 @@ class _StudyRoomEditorState extends State<StudyRoomEditor> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('New study room')),
+      backgroundColor: colors.surface,
+      appBar: const AppScreenHeader(title: 'New study room'),
       body: SafeArea(
+        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
-            child: Form(
-              key: form,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-                children: [
-                  Text(
-                    'Set up your course space',
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    'Anyone at Balamandian can discover and join the room.',
-                    style: TextStyle(color: colors.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 22),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.school_outlined),
-                    onPressed: busy ? null : selectCourse,
-                    label: Text(
-                      course == null
-                          ? 'Select a university course'
-                          : '${course!.code} · ${course!.name}',
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                  TextFormField(
-                    controller: title,
-                    enabled: !busy,
-                    maxLength: 80,
-                    decoration: const InputDecoration(labelText: 'Room name'),
-                    validator: (value) => (value?.trim().length ?? 0) < 2
-                        ? 'Enter a room name.'
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: description,
-                    enabled: !busy,
-                    maxLength: 420,
-                    minLines: 2,
-                    maxLines: 4,
-                    decoration: const InputDecoration(labelText: 'Description'),
-                  ),
-                  const SizedBox(height: 10),
-                  if (photo != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.memory(
-                        photo!,
-                        height: 145,
-                        fit: BoxFit.cover,
-                        semanticLabel: 'Room photo',
+            child: FutureBuilder<bool>(
+              future: capability,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return ContentState(
+                    title: 'Could not check room creation access',
+                    message: 'Try again to continue.',
+                    onRetry: () =>
+                        setState(() => capability = model.canCreate()),
+                  );
+                }
+                if (snapshot.data != true) {
+                  return const ContentState(
+                    title: 'Study room creation is for students',
+                    message:
+                        'You can still find and join open rooms in Messages.',
+                    icon: Icons.school_outlined,
+                  );
+                }
+                return Form(
+                  key: form,
+                  child: ListView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                    children: [
+                      ConversationPhotoPicker(
+                        subject: 'room',
+                        icon: Icons.menu_book_outlined,
+                        photo: photo,
+                        loading: picking,
+                        onPressed: busy || picking ? null : pickPhoto,
                       ),
-                    ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: busy || picking ? null : pickPhoto,
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
-                      label: Text(
-                        photo == null ? 'Add room photo' : 'Change room photo',
+                      const SizedBox(height: 24),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.school_outlined),
+                        onPressed: busy ? null : selectCourse,
+                        label: Text(
+                          course == null
+                              ? 'Select a university course'
+                              : '${course!.code} · ${course!.name}',
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 15),
+                      TextFormField(
+                        controller: title,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        enabled: !busy,
+                        maxLength: 80,
+                        decoration: const InputDecoration(
+                          labelText: 'Room name',
+                        ),
+                        validator: (value) => (value?.trim().length ?? 0) < 2
+                            ? 'Enter a room name.'
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: description,
+                        textCapitalization: TextCapitalization.sentences,
+                        enabled: !busy,
+                        maxLength: 420,
+                        minLines: 2,
+                        maxLines: 4,
+                        decoration: const InputDecoration(
+                          labelText: 'Description',
+                        ),
+                      ),
+                      if (progress != null)
+                        LinearProgressIndicator(
+                          value: progress,
+                          semanticsLabel: 'Uploading room photo',
+                        ),
+                      const SizedBox(height: 14),
+                      FilledButton(
+                        onPressed: busy || picking ? null : submit,
+                        child: Text(
+                          busy ? 'Creating room…' : 'Create study room',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Balamandian members can find and join open study rooms.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
                   ),
-                  if (progress != null)
-                    LinearProgressIndicator(
-                      value: progress,
-                      semanticsLabel: 'Uploading room photo',
-                    ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: busy || picking ? null : submit,
-                    child: Text(busy ? 'Creating room…' : 'Create study room'),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),

@@ -10,6 +10,8 @@ import '../../../routing/startup_destination.dart';
 import '../../auth/widgets/sign_in_prompt.dart';
 import '../../core/themes/app_tokens.dart';
 import '../../core/ui/feedback/content_state.dart';
+import '../../core/ui/navigation/app_motion.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
 import '../view_models/tools_hub_view_model.dart';
 import 'campus_contact_item.dart';
 import 'shortcut_grid.dart';
@@ -135,117 +137,96 @@ class _ToolsScreenState extends State<ToolsScreen> {
           context.go(StartupDestination.gettingStarted.path);
         }
       },
-      child: ListView(
-        key: const PageStorageKey('tools-scroll'),
-        padding: const EdgeInsets.fromLTRB(
-          AppTokens.gutter,
-          AppTokens.space * 2,
-          AppTokens.gutter,
-          104,
+      child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        appBar: AppScreenHeader(
+          title: 'Academic tools',
+          onBack: () => backTo(context, '/'),
         ),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ToolsSection(
-                    title: 'Tools',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: ListView(
+          key: const PageStorageKey('tools-scroll'),
+          padding: const EdgeInsets.fromLTRB(
+            AppTokens.gutter,
+            AppTokens.space * 2,
+            AppTokens.gutter,
+            AppTokens.space * 3,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_model.rolesLoading)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: AppTokens.space),
+                        child: Text('Checking account eligibility…'),
+                      ),
+                    if (_model.roleError != null)
+                      ContentState(
+                        title: 'Account eligibility unavailable',
+                        message: _model.roleError!,
+                        compact: true,
+                        onRetry: () => unawaited(_model.retryProfile()),
+                      ),
+                    ShortcutGrid(
                       children: [
-                        if (_model.rolesLoading)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: AppTokens.space),
-                            child: Text('Checking account eligibility…'),
-                          ),
-                        if (_model.roleError != null)
-                          ContentState(
-                            title: 'Account eligibility unavailable',
-                            message: _model.roleError!,
-                            compact: true,
-                            onRetry: () => unawaited(_model.retryProfile()),
-                          ),
-                        ShortcutGrid(
-                          children: [
-                            for (final tool in CampusTool.values)
-                              ToolShortcut(
-                                key: ValueKey(tool),
-                                label: tool.label,
-                                icon: tool.icon,
-                                availabilityLabel: _model.availabilityLabel(
-                                  tool,
-                                ),
-                                onPressed:
-                                    _model.availability(tool) ==
-                                        ToolAvailability.loading
-                                    ? null
-                                    : () => unawaited(_openTool(tool)),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.space * 3),
-                  ToolsSection(
-                    title: 'University Services',
-                    child: ShortcutGrid(
-                      children: [
-                        for (final service in [
-                          ('SIS', Icons.school_outlined, UniversityLinks.sis),
-                          (
-                            'Moodle',
-                            Icons.menu_book_outlined,
-                            UniversityLinks.moodle,
-                          ),
-                          (
-                            'iMail',
-                            Icons.mail_outline_rounded,
-                            UniversityLinks.imail,
-                          ),
-                        ])
+                        for (final tool in CampusTool.values)
                           ToolShortcut(
-                            label: service.$1,
-                            icon: service.$2,
-                            onPressed: _model.launching
+                            key: ValueKey(tool),
+                            label: tool.label,
+                            icon: tool.icon,
+                            availabilityLabel: _model.availabilityLabel(tool),
+                            onPressed:
+                                _model.availability(tool) ==
+                                    ToolAvailability.loading
                                 ? null
-                                : () => unawaited(_openLink(service.$3)),
+                                : () => unawaited(_openTool(tool)),
                           ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: AppTokens.space * 3),
-                  const ToolsSection(
-                    title: 'Emergency & Campus Contacts',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        CampusContactItem(
-                          label: 'Campus Security',
-                          icon: Icons.shield_outlined,
-                        ),
-                        CampusContactItem(
-                          label: 'Campus Medical Support',
-                          icon: Icons.medical_services_outlined,
-                        ),
-                        CampusContactItem(
-                          label: 'Student Affairs',
-                          icon: Icons.people_outline_rounded,
-                        ),
-                        CampusContactItem(
-                          label: 'IT Helpdesk',
-                          icon: Icons.support_agent_rounded,
-                        ),
-                      ],
+                    const SizedBox(height: AppTokens.space * 3),
+                    ToolsSection(
+                      title: 'University Services',
+                      child: ShortcutGrid(
+                        compact: true,
+                        children: [
+                          for (final service in [
+                            ('SIS', Icons.school_outlined, UniversityLinks.sis),
+                            (
+                              'Moodle',
+                              Icons.menu_book_outlined,
+                              UniversityLinks.moodle,
+                            ),
+                            (
+                              'iMail',
+                              Icons.mail_outline_rounded,
+                              UniversityLinks.imail,
+                            ),
+                          ])
+                            ToolShortcut(
+                              label: service.$1,
+                              compact: true,
+                              icon: service.$2,
+                              onPressed: _model.launching
+                                  ? null
+                                  : () => unawaited(_openLink(service.$3)),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppTokens.space * 3),
+                    const ToolsSection(
+                      title: 'Emergency & Campus Contacts',
+                      child: CampusContactsPanel(),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

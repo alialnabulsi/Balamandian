@@ -5,13 +5,11 @@ import '../../core/ui/buttons/async_action_button.dart';
 class NotesHeader extends StatefulWidget {
   const NotesHeader({
     super.key,
-    required this.onBack,
     required this.onNote,
     required this.onFolder,
     required this.onSearch,
     required this.search,
   });
-  final VoidCallback onBack;
   final VoidCallback? onNote, onFolder;
   final ValueChanged<String> onSearch;
   final String search;
@@ -42,18 +40,6 @@ class _NotesHeaderState extends State<NotesHeader> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          onPressed: widget.onBack,
-          icon: const Icon(Icons.arrow_back_rounded),
-          label: const Text('Tools'),
-        ),
-      ),
-      Text('My Notes', style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 8),
-      const Text('A private place for your ideas, classes and sketches.'),
-      const SizedBox(height: 16),
       Wrap(
         spacing: 8,
         runSpacing: 8,

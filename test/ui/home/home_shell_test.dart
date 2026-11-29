@@ -156,7 +156,7 @@ void main() {
             ? find.byType(CampusMapScreen)
             : find.text(
                 label == 'Market'
-                    ? 'Marketplace'
+                    ? 'Places'
                     : label == 'Profile'
                     ? 'Ali Al Nabulsi'
                     : '$label coming soon',
@@ -206,7 +206,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings coming soon'), findsOneWidget);
     expect(find.text('Ali Al Nabulsi'), findsNothing);
-    expect(find.byType(AppBottomBar), findsOneWidget);
+    expect(find.byType(AppBottomBar), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(shellRouter(tester).routeInformationProvider.value.uri.path, '/');
@@ -285,7 +285,7 @@ void main() {
   );
 
   testWidgets(
-    'Each quick action navigates; back dismisses before leaving a nested route',
+    'Quick actions hide on their destinations and return with the same anchor',
     (tester) async {
       await pumpHome(tester);
       for (final label in ['Guide', 'AI', 'Tools']) {
@@ -301,21 +301,14 @@ void main() {
           shellRouter(tester).routeInformationProvider.value.uri.path,
           '/${label.toLowerCase()}',
         );
-        await tester.tap(quick('Open quick actions'));
-        await tester.pumpAndSettle();
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(quick(label), findsNothing);
-        expect(
-          shellRouter(tester).routeInformationProvider.value.uri.path,
-          '/${label.toLowerCase()}',
-        );
+        expect(quick('Open quick actions'), findsNothing);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(
           shellRouter(tester).routeInformationProvider.value.uri.path,
           '/',
         );
+        expect(tester.getRect(quick('Open quick actions')), launcherBounds);
       }
       await tester.pumpWidget(const SizedBox.shrink());
     },

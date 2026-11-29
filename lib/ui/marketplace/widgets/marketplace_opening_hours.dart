@@ -12,36 +12,35 @@ class MarketplaceOpeningHours extends StatelessWidget {
   final List<MarketplaceOpeningHour> hours;
   final String timezone;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 8),
+    leading: const Icon(Icons.schedule_outlined),
+    title: const Text('Opening hours'),
+    subtitle: Text(
+      hours.isEmpty ? 'Hours unavailable' : 'Local time · $timezone',
+    ),
+    enabled: hours.isNotEmpty,
     children: [
-      Text('Opening hours', style: Theme.of(context).textTheme.titleLarge),
-      Text(
-        'Local times \u00b7 $timezone',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 12),
       for (var day = 1; day <= 7; day++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                DateFormat.EEEE(Localizations.localeOf(context).toString())
-                    .format(DateTime(2024, 1, day)),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              if (!hours.any((hour) => hour.dayOfWeek == day))
-                const Text('Closed')
-              else
-                for (final hour in hours.where((hour) => hour.dayOfWeek == day))
-                  Text(
-                    '${hour.opensAt} \u2013 ${hour.closesAt}${hour.crossesMidnight ? ' (next day)' : ''}',
-                  ),
-            ],
+        if (hours.any((hour) => hour.dayOfWeek == day))
+          ListTile(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            title: Text(
+              DateFormat.EEEE(Localizations.localeOf(context).toString())
+                  .format(DateTime(2024, 1, day)),
+            ),
+            subtitle: Text(
+              hours
+                  .where((hour) => hour.dayOfWeek == day)
+                  .map(
+                    (hour) =>
+                        '${hour.opensAt} – ${hour.closesAt}${hour.crossesMidnight ? ' (next day)' : ''}',
+                  )
+                  .join('\n'),
+            ),
           ),
-        ),
     ],
   );
 }

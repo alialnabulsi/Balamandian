@@ -49,7 +49,7 @@ class ProfileShareCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 20),
               Container(
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
@@ -69,12 +69,20 @@ class ProfileShareCard extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               if (identity != null)
-                Text(
-                  identity!.displayName,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  children: [
+                    Text(
+                      identity!.displayName,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (identity!.verified) const VerificationMark(size: 18),
+                  ],
                 ),
               const SizedBox(height: 6),
               SelectableText(
@@ -82,26 +90,6 @@ class ProfileShareCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: theme.colorScheme.primary,
-                ),
-              ),
-              if (identity?.verified ?? false) ...[
-                const SizedBox(height: 12),
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    VerificationMark(size: 16),
-                    SizedBox(width: 5),
-                    Text('University verified'),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 24),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.tertiary,
-                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ],

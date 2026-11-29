@@ -3,7 +3,6 @@ import '../../core/themes/app_tokens.dart';
 import '../../tools/widgets/tool_scoped_dialog.dart';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/profile_repository.dart';
@@ -11,6 +10,7 @@ import '../../../data/repositories/lost_found_repository.dart';
 import '../../../data/services/note_file_service.dart';
 import '../../tools/view_models/tool_session.dart';
 import '../../tools/widgets/tool_access_panel.dart';
+import '../../tools/widgets/tool_frame.dart';
 import '../../core/ui/feedback/content_state.dart';
 import '../view_models/lost_found_view_model.dart';
 import 'report_form.dart';
@@ -119,114 +119,79 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([model, session]),
     builder: (context, _) {
-      final colors = Theme.of(context).colorScheme;
-      return LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            AppTokens.gutter,
-            16,
-            AppTokens.gutter,
-            120,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 136).clamp(
-                0,
-                double.infinity,
+      return PopScope(
+        canPop: !mine,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && mine) setState(() => mine = false);
+        },
+        child: ToolFrame(
+          title: mine ? 'My reports' : 'Lost & Found',
+          maxWidth: 640,
+          onBack: mine ? () => setState(() => mine = false) : null,
+          actions: [
+            if (mine)
+              IconButton(
+                tooltip: 'Refresh reports',
+                onPressed: model.loading || model.busy ? null : model.load,
+                icon: const Icon(Icons.refresh_rounded),
               ),
+          ],
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.gutter,
+              16,
+              AppTokens.gutter,
+              24,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: mine ? 'Back to Lost & Found' : 'Back to Tools',
-                      onPressed: () {
-                        if (mine) {
-                          setState(() => mine = false);
-                        } else {
-                          context.go('/tools');
-                        }
-                      },
-                      icon: const Icon(Icons.arrow_back),
-                    ),
-                    Expanded(
-                      child: Text(
-                        mine ? 'My reports' : 'Lost & Found',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
-                  ],
+            children: [
+              if (session.access != ToolAccess.eligible)
+                ToolAccessPanel(session: session, title: 'Lost & Found')
+              else if (mine) ...[
+                if (model.loading) const LinearProgressIndicator(),
+                if (model.error != null)
+                  ContentState(
+                    title: 'Reports unavailable',
+                    message: model.error!,
+                    onRetry: model.load,
+                  ),
+                if (!model.loading &&
+                    model.error == null &&
+                    model.reports.isEmpty)
+                  const ContentState(
+                    title: 'No reports yet',
+                    message:
+                        'Your submitted reports and their status appear here.',
+                    icon: Icons.history_rounded,
+                  ),
+                for (final report in model.reports)
+                  ReportTile(
+                    report: report,
+                    busy: model.busy,
+                    onOpen: () => details(report.id),
+                    onWithdraw: () => withdraw(report.id),
+                  ),
+              ] else ...[
+                ReportChoiceButton(
+                  label: 'Create lost report',
+                  subtitle: 'Report something you lost on campus',
+                  icon: Icons.search_rounded,
+                  onPressed: () => create('lost'),
                 ),
-                if (session.access != ToolAccess.eligible)
-                  ToolAccessPanel(session: session, title: 'Lost & Found')
-                else if (mine) ...[
-                  if (model.loading) const LinearProgressIndicator(),
-                  if (model.error != null)
-                    ContentState(
-                      title: 'Reports unavailable',
-                      message: model.error!,
-                      onRetry: model.load,
-                    ),
-                  if (!model.loading && model.reports.isEmpty)
-                    const ContentState(
-                      title: 'No reports yet',
-                      message: 'Create a lost or found report, with or without a photograph.',
-                    ),
-                  for (final r in model.reports)
-                    ReportTile(
-                      report: r,
-                      busy: model.busy,
-                      onOpen: () => details(r.id),
-                      onWithdraw: () => withdraw(r.id),
-                    ),
-                  TextButton.icon(
-                    onPressed: model.load,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                ] else ...[
-                  SizedBox(
-                    height: (constraints.maxHeight * .12).clamp(24.0, 100.0),
-                  ),
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ReportChoiceButton(
-                            label: 'Create found report',
-                            icon: Icons.inventory_2_outlined,
-                            color: colors.primary,
-                            foreground: colors.onPrimary,
-                            onPressed: () => create('found'),
-                          ),
-                          const SizedBox(height: 16),
-                          ReportChoiceButton(
-                            label: 'Create lost report',
-                            icon: Icons.search,
-                            color: colors.tertiary,
-                            foreground: colors.onTertiary,
-                            onPressed: () => create('lost'),
-                          ),
-                          const SizedBox(height: 16),
-                          ReportChoiceButton(
-                            label: 'My reports',
-                            icon: Icons.history,
-                            color: colors.secondary,
-                            foreground: colors.onSecondary,
-                            onPressed: () => setState(() => mine = true),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ReportChoiceButton(
+                  label: 'Create found report',
+                  subtitle: 'Report an item you found on campus',
+                  icon: Icons.inventory_2_outlined,
+                  onPressed: () => create('found'),
+                ),
+                const Divider(height: 24),
+                ReportChoiceButton(
+                  label: 'My reports',
+                  subtitle: 'Track the status of your reports',
+                  icon: Icons.history_rounded,
+                  onPressed: () => setState(() => mine = true),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       );

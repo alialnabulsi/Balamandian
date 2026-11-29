@@ -17,7 +17,7 @@ class ScheduleTimetable extends StatefulWidget {
 }
 
 class _ScheduleTimetableState extends State<ScheduleTimetable> {
-  bool week = true;
+  bool? weekView;
   late DateTime day = _initialDay();
   DateTime _initialDay() {
     final dates = [
@@ -33,43 +33,58 @@ class _ScheduleTimetableState extends State<ScheduleTimetable> {
   @override
   Widget build(BuildContext context) {
     final monday = DateTime(day.year, day.month, day.day - day.weekday + 1);
+    final week = weekView ?? MediaQuery.sizeOf(context).width >= 600;
+    final localizations = MaterialLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           widget.proposed
-              ? 'Proposed timetable - NOT registered'
+              ? 'Proposed timetable · Not registered'
               : 'Actual SIS-registered timetable',
           style: Theme.of(context).textTheme.titleLarge,
         ),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TextButton(
-              onPressed: () => setState(() => week = false),
-              child: const Text('Agenda'),
+            ChoiceChip(
+              selected: !week,
+              onSelected: (_) => setState(() => weekView = false),
+              label: const Text('Agenda'),
+            ),
+            ChoiceChip(
+              selected: week,
+              onSelected: (_) => setState(() => weekView = true),
+              label: const Text('Week grid'),
             ),
             TextButton(
-              onPressed: () => setState(() => week = true),
-              child: const Text('Week'),
+              onPressed: () => setState(() => day = DateTime.now()),
+              child: const Text('This week'),
             ),
+          ],
+        ),
+        Row(
+          children: [
             IconButton(
               tooltip: 'Previous week',
               onPressed: () =>
                   setState(() => day = day.subtract(const Duration(days: 7))),
               icon: const Icon(Icons.chevron_left),
             ),
-            Text(MaterialLocalizations.of(context).formatCompactDate(monday)),
+            Expanded(
+              child: Text(
+                '${localizations.formatShortDate(monday)} – '
+                '${localizations.formatShortDate(monday.add(const Duration(days: 6)))}',
+                textAlign: TextAlign.center,
+              ),
+            ),
             IconButton(
               tooltip: 'Next week',
               onPressed: () =>
                   setState(() => day = day.add(const Duration(days: 7))),
               icon: const Icon(Icons.chevron_right),
-            ),
-            TextButton(
-              onPressed: () => setState(() => day = DateTime.now()),
-              child: const Text('This week'),
             ),
           ],
         ),

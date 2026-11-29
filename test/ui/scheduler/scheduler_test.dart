@@ -355,7 +355,7 @@ void main() {
       await tester.tap(find.text('View timetable'));
       await tester.pumpAndSettle();
       expect(find.byType(ScheduleTimetable), findsOneWidget);
-      expect(find.text('Proposed timetable - NOT registered'), findsOneWidget);
+      expect(find.text('Proposed timetable · Not registered'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Choose schedule'));

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../../domain/models/ai_conversation.dart';
 import '../view_models/ai_assistant_view_model.dart';
+import 'ai_header.dart';
 import 'ai_message.dart';
 
 class AiTimeline extends StatefulWidget {
@@ -11,12 +13,14 @@ class AiTimeline extends StatefulWidget {
     required this.turns,
     required this.onCitation,
     required this.onLink,
+    required this.onReading,
   });
 
   final AiAssistantViewModel model;
   final List<AiTurn> turns;
   final ValueChanged<AiCitation> onCitation;
   final ValueChanged<Uri> onLink;
+  final ValueChanged<bool> onReading;
 
   @override
   State<AiTimeline> createState() => _AiTimelineState();
@@ -29,6 +33,8 @@ class _AiTimelineState extends State<AiTimeline> {
   bool _queued = false;
   bool _jumping = false;
   bool _showJump = false;
+  bool _reading = false;
+  ScrollDirection _direction = ScrollDirection.idle;
   int? _pivot;
 
   @override
@@ -59,16 +65,34 @@ class _AiTimelineState extends State<AiTimeline> {
           _jumping = false;
         }
       }
-      final show = !_following && _controller.position.extentAfter > 84;
+      final position = _controller.position;
+      final show = !_following && position.extentAfter > 12;
       if (show != _showJump) setState(() => _showJump = show);
+      final reading = show && position.extentBefore > 2;
+      if (reading != _reading) {
+        _reading = reading;
+        widget.onReading(reading);
+      }
     });
   }
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0 || _jumping) return false;
+    if (notification is UserScrollNotification) {
+      _direction = notification.direction;
+      if (_direction == ScrollDirection.forward) _following = false;
+      _scheduleFollow();
+    }
     if (notification is ScrollUpdateNotification ||
         notification is ScrollEndNotification) {
-      _following = notification.metrics.extentAfter <= 84;
+      final delta = notification is ScrollUpdateNotification
+          ? notification.scrollDelta ?? 0
+          : 0;
+      if (delta < 0) _following = false;
+      if ((_direction == ScrollDirection.reverse || delta > 0) &&
+          notification.metrics.extentAfter <= 2) {
+        _following = true;
+      }
       _scheduleFollow();
     }
     return false;
@@ -98,89 +122,84 @@ class _AiTimelineState extends State<AiTimeline> {
     final status = model.generationNotice;
     return Column(
       children: [
-        if (model.hasOlder)
-          TextButton(
-            onPressed: model.loadingOlder ? null : model.older,
-            child: Text(
-              model.loadingOlder
-                  ? 'Loading earlier messages…'
-                  : 'Load earlier messages',
-            ),
-          ),
         Expanded(
-          child: Stack(
-            children: [
-              NotificationListener<ScrollMetricsNotification>(
-                onNotification: (notification) {
-                  if (notification.depth == 0) _scheduleFollow();
-                  return false;
-                },
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: CustomScrollView(
-                    controller: _controller,
-                    center: _center,
-                    slivers: [
-                      SliverList.builder(
-                        itemCount: older.length,
-                        itemBuilder: (_, index) =>
-                            _turn(older[index], null, latest: false),
-                      ),
-                      SliverList.builder(
-                        key: _center,
-                        itemCount:
-                            recent.length +
-                            (detached ? 1 : 0) +
-                            (status == null ? 0 : 1),
-                        itemBuilder: (context, index) {
-                          if (index < recent.length) {
-                            final turn = recent[index];
-                            return _turn(
-                              turn,
-                              target == turn.userId ? run : null,
-                              latest: turn.userId == turns.last.userId,
-                            );
-                          }
-                          if (detached && index == recent.length) {
-                            return _TurnLayout(
-                              question: run.question,
-                              answer: _pending(run),
-                            );
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-                            child: Semantics(
-                              liveRegion: true,
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0) _scheduleFollow();
+              return false;
+            },
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: CustomScrollView(
+                controller: _controller,
+                center: _center,
+                slivers: [
+                  SliverList.builder(
+                    itemCount: older.length + (model.hasOlder ? 1 : 0),
+                    itemBuilder: (context, index) => index < older.length
+                        ? _turn(older[index], null, latest: false)
+                        : Center(
+                            child: TextButton(
+                              onPressed: model.loadingOlder
+                                  ? null
+                                  : model.older,
                               child: Text(
-                                status!,
-                                style: Theme.of(context).textTheme.bodySmall,
+                                model.loadingOlder
+                                    ? 'Loading earlier messages…'
+                                    : 'Load earlier messages',
                               ),
                             ),
-                          );
-                        },
-                      ),
-                    ],
+                          ),
                   ),
-                ),
+                  SliverList.builder(
+                    key: _center,
+                    itemCount:
+                        recent.length +
+                        (detached ? 1 : 0) +
+                        (status == null ? 0 : 1),
+                    itemBuilder: (context, index) {
+                      if (index < recent.length) {
+                        final turn = recent[index];
+                        return _turn(
+                          turn,
+                          target == turn.userId ? run : null,
+                          latest: turn.userId == turns.last.userId,
+                        );
+                      }
+                      if (detached && index == recent.length) {
+                        return _TurnLayout(
+                          question: run.question,
+                          answer: _pending(run),
+                        );
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            status!,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
-              if (_showJump)
-                PositionedDirectional(
-                  bottom: 10,
-                  start: 0,
-                  end: 0,
-                  child: Center(
-                    child: IconButton.filledTonal(
-                      tooltip: 'Scroll to latest message',
-                      onPressed: () {
-                        _following = true;
-                        _scheduleFollow();
-                        setState(() => _showJump = false);
-                      },
-                      icon: const Icon(Icons.arrow_downward_rounded),
-                    ),
-                  ),
-                ),
-            ],
+            ),
+          ),
+        ),
+        AiReadingControl(
+          visible: _showJump,
+          alignment: Alignment.bottomCenter,
+          child: IconButton.filledTonal(
+            tooltip: 'Scroll to latest message',
+            onPressed: () {
+              _following = true;
+              _scheduleFollow();
+              setState(() => _showJump = false);
+            },
+            icon: const Icon(Icons.arrow_downward_rounded),
           ),
         ),
       ],

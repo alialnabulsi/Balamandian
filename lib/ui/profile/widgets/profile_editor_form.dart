@@ -17,11 +17,13 @@ class ProfileEditorForm extends StatefulWidget {
     required this.onSaved,
     this.onSkip,
     this.showSave = true,
+    this.compact = false,
   });
   final EditProfileViewModel model;
   final VoidCallback onSaved;
   final VoidCallback? onSkip;
   final bool showSave;
+  final bool compact;
   @override
   State<ProfileEditorForm> createState() => _ProfileEditorFormState();
 }
@@ -75,6 +77,7 @@ class _ProfileEditorFormState extends State<ProfileEditorForm> {
                     )
                   : null,
               onRemove: model.removePhoto,
+              compact: widget.compact,
             ),
             if (model.photo.photoError != null)
               Padding(
@@ -88,11 +91,13 @@ class _ProfileEditorFormState extends State<ProfileEditorForm> {
               enabled: !model.busy,
               onChanged: (value) => model.biography = value,
             ),
-            const Divider(height: 32),
-            ProfileLockedIdentity(
-              displayName: profile.identity.displayName,
-              username: profile.identity.username,
-            ),
+            if (!widget.compact) ...[
+              const Divider(height: 32),
+              ProfileLockedIdentity(
+                displayName: profile.identity.displayName,
+                username: profile.identity.username,
+              ),
+            ],
             const SizedBox(height: 20),
             if (widget.showSave && model.error != null)
               Padding(

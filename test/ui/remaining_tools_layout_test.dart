@@ -8,7 +8,6 @@ import 'package:balamandian/ui/lost_found/widgets/lost_found_screen.dart';
 import 'package:balamandian/ui/scheduler/widgets/scheduler_screen.dart';
 import 'package:balamandian/ui/tools/view_models/tool_session.dart';
 import 'package:balamandian/ui/core/themes/app_theme.dart';
-import 'package:balamandian/ui/core/ui/backgrounds/app_branded_background.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -104,17 +103,12 @@ void main() {
         };
         await tester.pumpWidget(
           RepaintBoundary(
-            child: MaterialApp(
-              theme: appDarkTheme,
-              home: AppBrandedBackground(
-                child: Scaffold(body: SafeArea(child: screen)),
-              ),
-            ),
+            child: MaterialApp(theme: appDarkTheme, home: screen),
           ),
         );
         await tester.pumpAndSettle();
         if (tool == 'lost-found') {
-          await tester.ensureVisible(find.text('My reports'));
+          await tester.scrollUntilVisible(find.text('My reports'), 160);
           await tester.tap(find.text('My reports'));
           await tester.pumpAndSettle();
         }

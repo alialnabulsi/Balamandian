@@ -12,11 +12,13 @@ class GpaBaselineSection extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      Text('Cumulative GPA', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
       AsyncActionButton(
         label: 'Import GPA & CGPA from SIS',
         outlined: true,
         running: model.academic.loading,
-        runningLabel: 'Importing from SIS...',
+        runningLabel: 'Importing from SIS…',
         onPressed: model.importSis,
       ),
       if (model.academic.error != null)

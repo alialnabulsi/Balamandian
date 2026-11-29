@@ -148,8 +148,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('FICTION001'), findsOneWidget);
-      expect(find.text('member@example.edu'), findsOneWidget);
+      expect(find.text('FICTION001'), findsNothing);
+      expect(find.text('member@example.edu'), findsNothing);
       expect(find.text('Nov 2, 2026'), findsOneWidget);
     },
   );

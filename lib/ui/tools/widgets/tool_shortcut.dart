@@ -10,15 +10,23 @@ class ToolShortcut extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.availabilityLabel,
+    this.compact = false,
   });
   final String label;
   final IconData icon;
   final VoidCallback? onPressed;
   final String? availabilityLabel;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: theme.textTheme.labelLarge,
+    );
     return Semantics(
       button: true,
       enabled: onPressed != null,
@@ -30,44 +38,65 @@ class ToolShortcut extends StatelessWidget {
         message: availabilityLabel == null
             ? label
             : '$label: $availabilityLabel',
-        child: TextButton(
+        child: FilledButton.tonal(
           onPressed: onPressed,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(AppTokens.touchTarget, 104),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-            foregroundColor: theme.colorScheme.primary,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.square(AppTokens.touchTarget),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTokens.controlRadius),
+              side: BorderSide(color: colors.outlineVariant),
+            ),
+            backgroundColor: colors.surfaceContainerLow,
+            foregroundColor: colors.onSurface,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 48,
-                height: 40,
-                child: Stack(
-                  alignment: Alignment.center,
+          child: compact
+              ? Column(
+                  spacing: 6,
                   children: [
-                    Icon(icon, size: 32),
-                    if (availabilityLabel != null)
-                      PositionedDirectional(
-                        end: 0,
-                        bottom: 0,
-                        child: Icon(
-                          Icons.lock_outline_rounded,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                    Icon(icon, size: 21, color: colors.primary),
+                    text,
+                  ],
+                )
+              : Column(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 40,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              icon,
+                              size: 24,
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                          if (availabilityLabel != null)
+                            PositionedDirectional(
+                              end: 0,
+                              bottom: 0,
+                              child: Icon(
+                                Icons.lock_outline_rounded,
+                                size: 14,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
+                    const SizedBox(height: AppTokens.space),
+                    text,
                   ],
                 ),
-              ),
-              const SizedBox(height: AppTokens.space),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelMedium,
-              ),
-            ],
-          ),
         ),
       ),
     );

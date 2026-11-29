@@ -102,9 +102,9 @@ void main() {
       expect(find.byType(AppShell), findsOneWidget);
       await addCourse(tester);
       expect(find.text('3.90'), findsOneWidget);
-      expect(find.text('/ 4.00'), findsOneWidget);
+      expect(find.text('out of 4.00'), findsOneWidget);
       expect(repo.reads, 0);
-      await reveal(tester, find.text('ESTIMATED SEMESTER GPA'));
+      await reveal(tester, find.text('Estimated semester GPA'));
       await captureTools(tester, 'gpa-results-phone', const Size(412, 915));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -188,7 +188,7 @@ void main() {
         tester.view.viewInsets = const FakeViewPadding(bottom: 210);
         await type(tester, 'Grade /100', '81.99');
         expect(find.text('3.00'), findsOneWidget);
-        expect(find.text('/ 4.00'), findsOneWidget);
+        expect(find.text('out of 4.00'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },
@@ -218,6 +218,9 @@ void main() {
       final repo = await pumpCalculator(tester, location: '/profile');
       await tester.tap(find.text('ali.alnabulsi'));
       await tester.pumpAndSettle();
+      expect(repo.reads, 0);
+      await tester.tap(find.text('My academic results'));
+      await tester.pumpAndSettle();
       expect(repo.reads, 1);
       expect(find.text('Academic results · private'), findsOneWidget);
       expect(
@@ -225,6 +228,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(TextFormField), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close account information'));
       await tester.pumpAndSettle();
       final router = GoRouter.of(tester.element(find.byType(AppShell)));

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../data/repositories/profile_repository.dart';
-import '../../core/ui/backgrounds/app_branded_background.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
 import '../view_models/edit_profile_view_model.dart';
 import 'profile_editor_form.dart';
 import 'profile_tokens.dart';
@@ -86,39 +86,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) unawaited(_leave());
       },
-      child: AppBrandedBackground(
-        variant: AppBackgroundVariant.architecture,
-        child: Scaffold(
-          bottomNavigationBar: _model.profile == null
-              ? null
-              : ProfileSaveBar(model: _model, onSaved: _saved),
-          appBar: AppBar(
-            title: const Text('Edit profile'),
-            leading: BackButton(onPressed: _model.busy ? null : _leave),
-            actions: [
-              TextButton(
-                onPressed: _model.busy ? null : _leave,
-                child: const Text('Cancel'),
+      child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        bottomNavigationBar: _model.profile == null
+            ? null
+            : ProfileSaveBar(model: _model, onSaved: _saved),
+        appBar: AppScreenHeader(title: 'Edit profile', onBack: _leave),
+        body: SafeArea(
+          top: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: ProfileTokens.maxWidth,
               ),
-            ],
-          ),
-          body: SafeArea(
-            top: false,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: ProfileTokens.maxWidth,
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: ProfileEditorForm(
-                    model: _model,
-                    onSaved: _saved,
-                    showSave: false,
-                  ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ProfileEditorForm(
+                  model: _model,
+                  onSaved: _saved,
+                  showSave: false,
+                  compact: true,
                 ),
               ),
             ),

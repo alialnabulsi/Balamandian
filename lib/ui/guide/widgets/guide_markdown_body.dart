@@ -18,11 +18,11 @@ class GuideMarkdownBody extends StatelessWidget {
       data: markdown,
       selectable: true,
       styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-        p: theme.textTheme.bodyLarge,
+        p: theme.textTheme.bodyLarge?.copyWith(height: 1.52),
         h1: theme.textTheme.headlineMedium,
         h2: theme.textTheme.headlineSmall,
         h3: theme.textTheme.titleLarge,
-        blockSpacing: 16,
+        blockSpacing: 14,
       ),
       onTapLink: (_, href, _) => onLink(href),
       imageBuilder: (uri, title, alt) => GuideMarkdownImageLink(

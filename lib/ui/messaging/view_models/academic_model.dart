@@ -64,14 +64,19 @@ class AcademicModel {
       (await repository.object('academic/capabilities'))['canCreateRoom'] ==
       true;
 
-  AcademicListModel<AcademicSpace> spaces(String kind) => AcademicListModel(
-    (cursor, query) async => CommunityPage.fromJson(
-      await repository.object(
-        'academic/spaces',
-        query: {'kind': kind, 'q': query, 'after': ?cursor},
-      ),
-      AcademicSpace.new,
+  AcademicListModel<AcademicSpace> spaces(String kind) =>
+      AcademicListModel((cursor, query) => findSpaces(kind, cursor, query));
+
+  Future<CommunityPage<AcademicSpace>> findSpaces(
+    String kind,
+    String? cursor,
+    String query,
+  ) async => CommunityPage.fromJson(
+    await repository.object(
+      'academic/spaces',
+      query: {'kind': kind, 'q': query, 'after': ?cursor},
     ),
+    AcademicSpace.new,
   );
 
   AcademicListModel<AcademicCourse> courses() => AcademicListModel(

@@ -126,7 +126,7 @@ void main() {
   testWidgets('Drawer and floating actions reach the same Tools screen', (
     tester,
   ) async {
-    await pumpTools(tester, guest: false, location: '/guide');
+    await pumpTools(tester, guest: false, location: '/');
     await tester.tap(find.byTooltip('Open account menu'));
     await tester.pumpAndSettle();
     await tester.tap(
@@ -142,8 +142,6 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/');
-    router.go('/guide');
-    await tester.pumpAndSettle();
     await tester.tap(quick('Open quick actions'));
     await tester.pumpAndSettle();
     await tester.tap(quick('Tools'));
@@ -322,6 +320,7 @@ void main() {
   for (final layout in [
     (const Size(412, 915), 1.0, false),
     (const Size(412, 915), 1.0, true),
+    (const Size(384, 832), 1.2, false),
     (const Size(320, 640), 2.0, false),
     (const Size(844, 390), 2.0, true),
   ]) {
@@ -338,16 +337,43 @@ void main() {
           tester
               .widgetList<ToolsSection>(find.byType(ToolsSection))
               .map((s) => s.title),
-          ['Tools', 'University Services', 'Emergency & Campus Contacts'],
+          ['University Services', 'Emergency & Campus Contacts'],
         );
         final gpa = tester.getRect(shortcut('GPA Calculator'));
         final todo = tester.getRect(shortcut('To-do Planner'));
+        expect(gpa.size, todo.size);
+        final scheduler = tester.getRect(shortcut('Course Scheduler'));
+        expect(scheduler.width, closeTo(gpa.width, .01));
+        expect(scheduler.height, gpa.height);
+        expect(find.text('Academic Tools'), findsNothing);
+        expect(find.text('Academic tools'), findsOneWidget);
+        expect(quick('Open quick actions'), findsNothing);
         final calendar = tester.getRect(shortcut('Calendar'));
         if (layout.$2 == 1) {
           expect(gpa.top, todo.top);
           expect(gpa.top, calendar.top);
         } else if (layout.$1.width == 320) {
           expect(todo.top, greaterThan(gpa.top));
+        }
+        if (layout.$2 <= 1.2) {
+          final sis = tester.getRect(shortcut('SIS'));
+          final moodle = tester.getRect(shortcut('Moodle'));
+          final imail = tester.getRect(shortcut('iMail'));
+          expect(moodle.top, sis.top);
+          expect(imail.top, sis.top);
+          expect(moodle.width, closeTo(sis.width, .01));
+          expect(imail.width, closeTo(sis.width, .01));
+          expect(moodle.height, sis.height);
+          expect(imail.height, sis.height);
+          final label = tester.renderObject<RenderParagraph>(
+            find.text('Moodle'),
+          );
+          expect(
+            label.getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 6),
+            ),
+            hasLength(1),
+          );
         }
         final semantics = tester.ensureSemantics();
         expect(find.bySemanticsLabel('GPA Calculator'), findsOneWidget);

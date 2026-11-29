@@ -52,16 +52,14 @@ void main() {
         editStyle.backgroundColor!.resolve({}),
         shareStyle.backgroundColor!.resolve({}),
       );
-      expect(find.text('Student · University of Balamand'), findsOneWidget);
+      expect(find.byTooltip('Student'), findsOneWidget);
       expect(find.byTooltip('Discover members'), findsOneWidget);
       expect(find.byType(CampusLineArt), findsNWidgets(2));
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Student · University of Balamand'));
+      await tester.tap(find.byTooltip('Student'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining(
-          'do not grant Balamandian administrative privileges',
-        ),
+        find.text('Registered student at the University of Balamand.'),
         findsOneWidget,
       );
     },

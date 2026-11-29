@@ -22,9 +22,19 @@ class GuideArticleMetadata extends StatelessWidget {
         style: Theme.of(context).textTheme.bodyLarge,
       ),
       const SizedBox(height: 16),
-      Text(
-        'Verified ${article.summary.verifiedOn}',
-        style: Theme.of(context).textTheme.labelMedium,
+      Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        children: [
+          Text(
+            'Verified ${article.summary.verifiedOn}',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          Text(
+            'Revision ${article.summary.version}',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+        ],
       ),
       if (article.academicYear case final String year)
         Text('Academic year: $year'),

@@ -135,6 +135,7 @@ class NotesBrowserViewModel extends ChangeNotifier {
   void enter(String? id) {
     folderId = id;
     search = '';
+    notes = [];
     _searchTimer?.cancel();
     unawaited(refresh());
   }
@@ -152,6 +153,8 @@ class NotesBrowserViewModel extends ChangeNotifier {
 
   void setSearch(String value) {
     search = value;
+    notes = [];
+    loading = true;
     _request++;
     _searchTimer?.cancel();
     _searchTimer = Timer(const Duration(milliseconds: 300), refresh);

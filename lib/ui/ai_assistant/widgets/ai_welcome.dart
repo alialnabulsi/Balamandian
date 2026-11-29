@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/ui/brand.dart';
 import 'ai_text_direction.dart';
 
 const aiSuggestedQuestions = [
@@ -29,8 +28,6 @@ class AiWelcome extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const UniversityCrest(size: 50, decorative: true),
-            const SizedBox(height: 16),
             Text(
               'What would you like to know?',
               style: theme.textTheme.headlineMedium?.copyWith(

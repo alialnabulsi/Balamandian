@@ -3,9 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../domain/models/guide_models.dart';
 
 class GuideSources extends StatelessWidget {
-  const GuideSources({super.key, required this.sources, required this.onOpen});
+  const GuideSources({
+    super.key,
+    required this.sources,
+    required this.onOpen,
+    this.additionalAttribution,
+  });
   final List<GuideSource> sources;
   final ValueChanged<String> onOpen;
+  final Widget? additionalAttribution;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -13,7 +19,9 @@ class GuideSources extends StatelessWidget {
       Semantics(
         header: true,
         child: Text(
-          'Official sources',
+          Directionality.of(context) == TextDirection.rtl
+              ? 'المصادر الرسمية'
+              : 'Official sources',
           style: Theme.of(context).textTheme.titleLarge,
         ),
       ),
@@ -26,6 +34,7 @@ class GuideSources extends StatelessWidget {
           subtitle: source.locator == null ? null : Text(source.locator!),
           onTap: () => onOpen(source.url),
         ),
+      ?additionalAttribution,
     ],
   );
 }

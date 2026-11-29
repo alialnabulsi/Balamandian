@@ -23,7 +23,7 @@ class SchedulerViewModel extends ChangeNotifier {
   String targetInput = '15';
   bool targetValid = true;
   bool loading = false, busy = false;
-  String? error, message;
+  String? error, message, selectedSemesterId;
   int _epoch = -1, _request = 0;
   bool _disposed = false;
   List<CandidateCourse> get candidates => (data?.candidates ?? [])
@@ -38,6 +38,7 @@ class SchedulerViewModel extends ChangeNotifier {
     _request++;
     creating = false;
     semesters = [];
+    selectedSemesterId = null;
     data = null;
     generated = null;
     selected = {};
@@ -50,7 +51,7 @@ class SchedulerViewModel extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    if (session.owner == null) return;
+    if (session.owner == null || busy) return;
     final req = ++_request;
     loading = true;
     error = null;
@@ -60,9 +61,10 @@ class SchedulerViewModel extends ChangeNotifier {
       if (_disposed || req != _request) return;
       semesters = s;
       if (s.isNotEmpty) {
-        final id = s.any((x) => x.id == data?.semester.id)
-            ? data!.semester.id
+        final id = s.any((x) => x.id == selectedSemesterId)
+            ? selectedSemesterId!
             : s.first.id;
+        selectedSemesterId = id;
         final updated = await repository.read(id);
         if (!_disposed && req == _request) {
           data = updated;
@@ -70,6 +72,7 @@ class SchedulerViewModel extends ChangeNotifier {
           selected = {};
         }
       } else {
+        selectedSemesterId = null;
         data = null;
       }
     } catch (e) {
@@ -87,6 +90,7 @@ class SchedulerViewModel extends ChangeNotifier {
   Future<void> choose(String semester) async {
     if (busy || session.owner == null) return;
     final req = ++_request;
+    selectedSemesterId = semester;
     loading = true;
     error = null;
     generated = null;
@@ -115,7 +119,7 @@ class SchedulerViewModel extends ChangeNotifier {
   }
 
   Future<void> syncSemesters() async {
-    if (busy || session.owner == null) return;
+    if (busy || loading || session.owner == null) return;
     final req = ++_request;
     busy = true;
     error = null;

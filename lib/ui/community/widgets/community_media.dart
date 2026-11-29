@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../core/ui/loading/skeleton.dart';
+import '../../core/ui/navigation/app_motion.dart';
 
 class CommunityMedia extends StatefulWidget {
   const CommunityMedia({
@@ -16,6 +17,7 @@ class CommunityMedia extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.label = 'Community photo',
     this.onReady,
+    this.fadeWhenReady = false,
   });
   final CommunityRepository repository;
   final CommunityImage image;
@@ -23,6 +25,7 @@ class CommunityMedia extends StatefulWidget {
   final BoxFit fit;
   final String label;
   final VoidCallback? onReady;
+  final bool fadeWhenReady;
   @override
   State<CommunityMedia> createState() => _CommunityMediaState();
 }
@@ -101,8 +104,19 @@ class _CommunityMediaState extends State<CommunityMedia> {
               cacheWidth: physical,
               semanticLabel: widget.label,
               frameBuilder: (context, child, frame, synchronous) {
-                if (frame != null || synchronous) _imageDecoded();
-                return child;
+                final ready = frame != null || synchronous;
+                if (ready) _imageDecoded();
+                if (!widget.fadeWhenReady || reduceAppMotion(context)) {
+                  return child;
+                }
+                return TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: ready ? 1 : 0),
+                  duration: const Duration(milliseconds: 140),
+                  curve: Curves.easeOut,
+                  child: child,
+                  builder: (_, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                );
               },
               errorBuilder: (_, _, _) =>
                   const Center(child: Icon(Icons.broken_image_outlined)),

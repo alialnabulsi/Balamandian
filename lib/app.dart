@@ -61,7 +61,6 @@ import 'routing/app_router.dart';
 import 'routing/community_post_link.dart';
 import 'routing/startup_destination.dart';
 import 'ui/core/themes/app_theme.dart';
-import 'ui/core/ui/backgrounds/app_branded_background.dart';
 import 'ui/auth/view_models/auth_ui_controller.dart';
 import 'ui/auth/view_models/session_view_model.dart';
 import 'ui/onboarding/view_models/app_entry_view_model.dart';
@@ -547,7 +546,8 @@ class _MainAppState extends State<MainApp> {
         darkTheme: appDarkTheme,
         themeMode: widget.themeMode,
         routerConfig: _router,
-        builder: (context, child) => AppBrandedBackground(
+        builder: (context, child) => ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
           child: _messaging == null
               ? child!
               : MessagingScope(
@@ -555,7 +555,11 @@ class _MainAppState extends State<MainApp> {
                   profiles: _profileRepository,
                   child: _calling == null
                       ? child!
-                      : CallingHost(calls: _calling, child: child!),
+                      : CallingHost(
+                          calls: _calling,
+                          backDispatcher: _router.backButtonDispatcher,
+                          child: child!,
+                        ),
                 ),
         ),
       ),

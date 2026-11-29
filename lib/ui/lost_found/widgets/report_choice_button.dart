@@ -4,39 +4,33 @@ class ReportChoiceButton extends StatelessWidget {
   const ReportChoiceButton({
     super.key,
     required this.label,
+    required this.subtitle,
     required this.icon,
-    required this.color,
-    required this.foreground,
     required this.onPressed,
   });
-  final String label;
+  final String label, subtitle;
   final IconData icon;
-  final Color color, foreground;
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
+
   @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: onPressed,
-    style: FilledButton.styleFrom(
-      backgroundColor: color,
-      foregroundColor: foreground,
-      minimumSize: const Size.fromHeight(100),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    ),
-    child: Row(
-      children: [
-        Icon(icon, size: 32),
-        const SizedBox(width: 20),
-        Expanded(
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: foreground),
-          ),
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        tileColor: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: CircleAvatar(
+          backgroundColor: colors.primaryContainer,
+          foregroundColor: colors.onPrimaryContainer,
+          child: Icon(icon),
         ),
-        const SizedBox(width: 52),
-      ],
-    ),
-  );
+        title: Text(label),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: onPressed,
+      ),
+    );
+  }
 }

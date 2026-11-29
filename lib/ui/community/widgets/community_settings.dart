@@ -8,19 +8,15 @@ import '../../../domain/models/community.dart';
 import '../../../domain/models/profile_models.dart';
 import '../../core/ui/feedback/content_state.dart';
 import '../../core/ui/form_message.dart';
+import '../../core/ui/navigation/app_screen_header.dart';
 import '../view_models/community_settings_model.dart';
 import 'community_actions.dart';
 import 'community_author.dart';
 import '../../messaging/widgets/messaging_scope.dart';
 
 class CommunitySettings extends StatefulWidget {
-  const CommunitySettings({
-    super.key,
-    required this.repository,
-    this.inShell = false,
-  });
+  const CommunitySettings({super.key, required this.repository});
   final CommunityRepository repository;
-  final bool inShell;
   @override
   State<CommunitySettings> createState() => _CommunitySettingsState();
 }
@@ -41,157 +37,177 @@ class _CommunitySettingsState extends State<CommunitySettings> {
 
   @override
   Widget build(BuildContext context) {
-    final body = SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 650),
-          child: ListenableBuilder(
-            listenable: _model,
-            builder: (context, _) {
-              final data = _model.data;
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                children: [
-                  if (widget.inShell)
-                    Text(
-                      'Settings',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                  if (_model.busy) const LinearProgressIndicator(),
-                  if (_model.error != null)
-                    ContentState(
-                      title: 'Settings could not be updated',
-                      message: _model.error.toString(),
-                      onRetry: _model.load,
-                      compact: true,
-                    ),
-                  if (data != null) ...[
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AppScreenHeader(
+        title: 'Settings',
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/');
+          }
+        },
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 650),
+            child: ListenableBuilder(
+              listenable: _model,
+              builder: (context, _) {
+                final data = _model.data;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  children: [
                     const CommunitySettingsHeading(
-                      'Privacy',
-                      Icons.lock_outline,
+                      'Account',
+                      Icons.person_outline_rounded,
                     ),
-                    SwitchListTile(
-                      title: const Text('Private account'),
-                      subtitle: const Text(
-                        'Approve new followers. Existing followers keep access.',
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: const Text('Edit profile'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push('/profile/edit'),
+                    ),
+                    if (_model.busy) const LinearProgressIndicator(),
+                    if (_model.error != null)
+                      ContentState(
+                        title: 'Settings could not be updated',
+                        message: _model.error.toString(),
+                        onRetry: _model.load,
+                        compact: true,
                       ),
-                      value: data['privateAccount'] == true,
-                      onChanged: _model.busy
-                          ? null
-                          : (v) => _model.change('privateAccount', v),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.person_add_outlined),
-                      title: const Text('Follow requests'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/community/requests'),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.block_outlined),
-                      title: const Text('Blocked accounts'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/community/blocked'),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.volume_off_outlined),
-                      title: const Text('Muted accounts'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/community/muted'),
-                    ),
-                    if (MessagingScope.maybeOf(context, listen: false) != null)
+                    if (data != null) ...[
+                      const CommunitySettingsHeading(
+                        'Privacy',
+                        Icons.lock_outline,
+                      ),
+                      SwitchListTile(
+                        title: const Text('Private account'),
+                        subtitle: const Text(
+                          'Approve new followers. Existing followers keep access.',
+                        ),
+                        value: data['privateAccount'] == true,
+                        onChanged: _model.busy
+                            ? null
+                            : (v) => _model.change('privateAccount', v),
+                      ),
                       ListTile(
-                        leading: const Icon(Icons.chat_bubble_outline_rounded),
-                        title: const Text('Messaging privacy'),
+                        leading: const Icon(Icons.person_add_outlined),
+                        title: const Text('Follow requests'),
                         trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/community/requests'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.block_outlined),
+                        title: const Text('Blocked accounts'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/community/blocked'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.volume_off_outlined),
+                        title: const Text('Muted accounts'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/community/muted'),
+                      ),
+                      const CommunitySettingsHeading(
+                        'Posts and stories',
+                        Icons.auto_awesome_outlined,
+                      ),
+                      ListTile(
+                        title: const Text('Story audience'),
+                        subtitle: Text(
+                          data['storyAudience'] == 'followers'
+                              ? 'Approved followers'
+                              : 'Eligible Balamandian members',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _model.busy
+                            ? null
+                            : () async {
+                                final result = await communityMenu<String>(
+                                  context,
+                                  child: const CommunityMenuBody(
+                                    title: 'Story audience',
+                                    children: [
+                                      CommunityMenuOption(
+                                        'Approved followers',
+                                        Icons.people_outline,
+                                        'followers',
+                                      ),
+                                      CommunityMenuOption(
+                                        'Balamandian members',
+                                        Icons.school_outlined,
+                                        'members',
+                                        subtitle: 'Private accounts always require an approved follow.',
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (result != null && mounted) {
+                                  await _model.change('storyAudience', result);
+                                }
+                              },
+                      ),
+                      SwitchListTile(
+                        title: const Text('Allow story likes'),
+                        value: data['storyLikes'] == true,
+                        onChanged: _model.busy
+                            ? null
+                            : (v) => _model.change('storyLikes', v),
+                      ),
+                      SwitchListTile(
+                        title: const Text('Allow comments on posts'),
+                        value: data['postComments'] == true,
+                        onChanged: _model.busy
+                            ? null
+                            : (v) => _model.change('postComments', v),
+                      ),
+                      const CommunitySettingsHeading(
+                        'Activity notifications',
+                        Icons.notifications_outlined,
+                      ),
+                      SwitchListTile(
+                        title: const Text('Likes, comments and mentions'),
+                        value: data['notifyInteractions'] == true,
+                        onChanged: _model.busy
+                            ? null
+                            : (v) => _model.change('notifyInteractions', v),
+                      ),
+                      SwitchListTile(
+                        title: const Text('Follows and requests'),
+                        value: data['notifyRelationships'] == true,
+                        onChanged: _model.busy
+                            ? null
+                            : (v) => _model.change('notifyRelationships', v),
+                      ),
+                    ],
+                    if (MessagingScope.maybeOf(context, listen: false) !=
+                        null) ...[
+                      const CommunitySettingsHeading(
+                        'Messaging',
+                        Icons.chat_bubble_outline_rounded,
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.tune_rounded),
+                        title: const Text('Messaging privacy'),
+                        subtitle: const Text(
+                          'Message requests, calls and read receipts',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => context.push('/messages/privacy'),
                       ),
-                    const CommunitySettingsHeading(
-                      'Posts and stories',
-                      Icons.auto_awesome_outlined,
-                    ),
-                    ListTile(
-                      title: const Text('Story audience'),
-                      subtitle: Text(
-                        data['storyAudience'] == 'followers'
-                            ? 'Approved followers'
-                            : 'Eligible Balamandian members',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _model.busy
-                          ? null
-                          : () async {
-                              final result = await communityMenu<String>(
-                                context,
-                                child: const CommunityMenuBody(
-                                  title: 'Story audience',
-                                  children: [
-                                    CommunityMenuOption(
-                                      'Approved followers',
-                                      Icons.people_outline,
-                                      'followers',
-                                    ),
-                                    CommunityMenuOption(
-                                      'Balamandian members',
-                                      Icons.school_outlined,
-                                      'members',
-                                      subtitle: 'Private accounts always require an approved follow.',
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (result != null && mounted) {
-                                await _model.change('storyAudience', result);
-                              }
-                            },
-                    ),
-                    SwitchListTile(
-                      title: const Text('Allow story likes'),
-                      value: data['storyLikes'] == true,
-                      onChanged: _model.busy
-                          ? null
-                          : (v) => _model.change('storyLikes', v),
-                    ),
-                    SwitchListTile(
-                      title: const Text('Allow comments on posts'),
-                      value: data['postComments'] == true,
-                      onChanged: _model.busy
-                          ? null
-                          : (v) => _model.change('postComments', v),
-                    ),
-                    const CommunitySettingsHeading(
-                      'Activity notifications',
-                      Icons.notifications_outlined,
-                    ),
-                    SwitchListTile(
-                      title: const Text('Likes, comments and mentions'),
-                      value: data['notifyInteractions'] == true,
-                      onChanged: _model.busy
-                          ? null
-                          : (v) => _model.change('notifyInteractions', v),
-                    ),
-                    SwitchListTile(
-                      title: const Text('Follows and requests'),
-                      value: data['notifyRelationships'] == true,
-                      onChanged: _model.busy
-                          ? null
-                          : (v) => _model.change('notifyRelationships', v),
-                    ),
+                    ],
                   ],
-                ],
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
     );
-    final surface = Theme.of(context).colorScheme.surface;
-    return widget.inShell
-        ? ColoredBox(color: surface, child: body)
-        : Scaffold(
-            backgroundColor: surface,
-            appBar: AppBar(title: const Text('Settings')),
-            body: body,
-          );
   }
 }
 
@@ -203,7 +219,7 @@ class CommunitySettingsHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 22, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 6),
       child: Row(
         children: [
           Icon(icon, size: 19, color: theme.colorScheme.primary),
@@ -211,7 +227,7 @@ class CommunitySettingsHeading extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.titleMedium?.copyWith(
+              style: theme.textTheme.titleSmall?.copyWith(
                 color: theme.colorScheme.primary,
               ),
             ),

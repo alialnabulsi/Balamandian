@@ -7,6 +7,7 @@ import 'package:balamandian/ui/core/ui/loading/skeleton.dart';
 import 'package:balamandian/ui/guide/guide_routes.dart';
 import 'package:balamandian/ui/guide/view_models/guide_session.dart';
 import 'package:balamandian/ui/guide/widgets/guide_article_metadata.dart';
+import 'package:balamandian/ui/guide/widgets/guide_article_reading.dart';
 import 'package:balamandian/ui/guide/widgets/guide_markdown_body.dart';
 import 'package:balamandian/ui/guide/widgets/guide_search_screen.dart';
 import 'package:balamandian/ui/guide/widgets/guide_saved_screen.dart';
@@ -112,12 +113,47 @@ void main() {
     await tester.runAsync(() async {
       final image = await render.toImage();
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('Docs/Images/guide-$name.png');
+      final file = File('build/refinement-verification/after/guide/$name.png');
       await file.parent.create(recursive: true);
       await file.writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
     });
   }
+
+  testWidgets(
+    'article reading presents each source once and preserves unique attribution',
+    (tester) async {
+      final article = GuideArticle.fromJson({
+        ...guideArticleJson(),
+        'markdown':
+            '# Academic calendar\n\nFind official academic dates.\n\n'
+            '## Dates\n\nPublished dates can change.\n\n'
+            '## Official sources\n\n'
+            '- [Official calendar](https://www.balamand.edu.lb/calendar)\n'
+            '- [Registrar](https://www.balamand.edu.lb/registrar) — Section A\n',
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                GuideArticleMetadata(article: article),
+                GuideArticleReading(article: article, onLink: (_) {}),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Academic calendar'), findsOneWidget);
+      expect(find.text('Find official academic dates.'), findsOneWidget);
+      expect(find.text('Official sources'), findsOneWidget);
+      expect(find.text('Official calendar'), findsOneWidget);
+      expect(
+        find.textContaining('Section A', findRichText: true),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('home shows loading then dynamic sections; no article prefetch', (
     tester,
@@ -131,7 +167,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('University Guide'), findsOneWidget);
     expect(find.text('Library'), findsOneWidget);
-    expect(find.text('Saved articles'), findsOneWidget);
+    expect(find.byTooltip('Saved articles'), findsOneWidget);
     await screenshot(tester, 'home');
   });
 
@@ -214,7 +250,7 @@ void main() {
       await tester.tap(find.byTooltip('Clear search'));
       await tester.pumpAndSettle();
       expect(find.text('Find university information'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButton<GuideLocale>));
+      await tester.tap(find.byTooltip('Content language'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('العربية').last);
       await tester.pumpAndSettle();
@@ -233,7 +269,7 @@ void main() {
     };
     await pumpGuide(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Saved articles'));
+    await tester.tap(find.byTooltip('Saved articles'));
     await tester.pumpAndSettle();
     expect(find.byType(GuideSavedScreen), findsOneWidget);
     expect(find.text('Academic calendar'), findsOneWidget);

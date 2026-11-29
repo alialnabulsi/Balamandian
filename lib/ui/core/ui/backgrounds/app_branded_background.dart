@@ -4,8 +4,7 @@ import 'campus_backdrop.dart';
 
 enum AppBackgroundVariant { canvas, card, architecture }
 
-/// Original artwork extracted unchanged from the approved Home SVG.
-/// MainApp installs a canvas above the router; transparent routes inherit it.
+/// Campus artwork for surfaces that explicitly opt into the brand treatment.
 class AppBrandedBackground extends StatelessWidget {
   const AppBrandedBackground({
     super.key,

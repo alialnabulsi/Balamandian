@@ -71,10 +71,6 @@ class GuideBookmarkButton extends StatelessWidget {
               onPressed: () => bookmarks.setSaved(articleId, true),
               child: const Text('Save this article'),
             ),
-          if (unknown)
-            const Text(
-              'Saved status is not yet confirmed. You can continue checking or save this article.',
-            ),
           if (bookmarks.error(articleId) case final String error)
             Padding(
               padding: const EdgeInsets.only(top: 8),

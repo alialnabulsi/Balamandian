@@ -37,6 +37,8 @@ import '../domain/models/pending_registration.dart';
 import '../domain/models/auth_session.dart';
 import '../ui/core/ui/app_feature_placeholder.dart';
 import '../ui/home/widgets/app_shell.dart';
+import '../ui/home/widgets/shell_branch_container.dart';
+import '../ui/core/ui/navigation/app_motion.dart';
 import '../ui/home/widgets/home_screen.dart';
 import '../ui/tools/widgets/tools_screen.dart';
 import '../ui/community/view_models/community_inbox_model.dart';
@@ -244,17 +246,20 @@ GoRouter createAppRouter({
         ),
         GoRoute(
           path: '/messages/:id',
-          builder: (context, state) => NativeSplashReveal(
-            child: ChatThreadScreen(
-              key: state.pageKey,
-              id: state.pathParameters['id']!,
-              story: state.uri.queryParameters['story'],
-              initialSection:
-                  state.uri.queryParameters['section'] == 'announcement'
-                  ? 'announcement'
-                  : 'discussion',
-              initialAnchor: int.tryParse(
-                state.uri.queryParameters['anchor'] ?? '',
+          pageBuilder: (context, state) => appContentPage(
+            state,
+            NativeSplashReveal(
+              child: ChatThreadScreen(
+                key: state.pageKey,
+                id: state.pathParameters['id']!,
+                story: state.uri.queryParameters['story'],
+                initialSection:
+                    state.uri.queryParameters['section'] == 'announcement'
+                    ? 'announcement'
+                    : 'discussion',
+                initialAnchor: int.tryParse(
+                  state.uri.queryParameters['anchor'] ?? '',
+                ),
               ),
             ),
           ),
@@ -263,14 +268,17 @@ GoRouter createAppRouter({
       if (community != null) ...[
         GoRoute(
           path: '/posts/:id',
-          builder: (context, state) => NativeSplashReveal(
-            child: CommunityEntryScreen(
-              key: state.pageKey,
-              repository: community,
-              id: state.pathParameters['id']!,
-              initialPhoto:
-                  int.tryParse(state.uri.queryParameters['photo'] ?? '') ?? 0,
-              loadAvatar: identity.avatar,
+          pageBuilder: (context, state) => appContentPage(
+            state,
+            NativeSplashReveal(
+              child: CommunityEntryScreen(
+                key: state.pageKey,
+                repository: community,
+                id: state.pathParameters['id']!,
+                initialPhoto:
+                    int.tryParse(state.uri.queryParameters['photo'] ?? '') ?? 0,
+                loadAvatar: identity.avatar,
+              ),
             ),
           ),
         ),
@@ -392,7 +400,9 @@ GoRouter createAppRouter({
           allowLocalSignOut: entry.error == null,
         ),
       ),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (_, shell, branches) =>
+            ShellBranchContainer(index: shell.currentIndex, branches: branches),
         builder: (context, state, navigationShell) => NativeSplashReveal(
           child: AppShell(
             navigationShell: navigationShell,
@@ -442,11 +452,14 @@ GoRouter createAppRouter({
                       ? [
                           GoRoute(
                             path: ':placeId',
-                            builder: (context, state) => PlaceDetailScreen(
-                              key: state.pageKey,
-                              placeId: state.pathParameters['placeId']!,
-                              repository: marketplaceRepository,
-                              externalUrls: externalUrls,
+                            pageBuilder: (context, state) => appContentPage(
+                              state,
+                              PlaceDetailScreen(
+                                key: state.pageKey,
+                                placeId: state.pathParameters['placeId']!,
+                                repository: marketplaceRepository,
+                                externalUrls: externalUrls,
+                              ),
                             ),
                           ),
                         ]
@@ -463,71 +476,86 @@ GoRouter createAppRouter({
                             GoRoute(
                               // Children of '/' retain Home beneath them for back.
                               path: auxiliary.path.substring(1),
-                              builder: (context, state) =>
-                                  auxiliary == ShellDestination.tools
-                                  ? ToolsScreen(
-                                      auth: authRepository,
-                                      profiles: profileRepository,
-                                      externalUrls: externalUrls,
-                                    )
-                                  : auxiliary == ShellDestination.settings &&
-                                        community != null
-                                  ? CommunitySettings(
-                                      repository: community,
-                                      inShell: true,
-                                    )
-                                  : AppFeaturePlaceholder(
-                                      title: '${auxiliary.label} coming soon',
-                                      description: 'This part of Balamandian is planned for a future update.',
-                                      icon: auxiliary.icon,
-                                      onBack: () => context.go('/'),
-                                    ),
+                              pageBuilder: (context, state) => appContentPage(
+                                state,
+                                auxiliary == ShellDestination.tools
+                                    ? ToolsScreen(
+                                        auth: authRepository,
+                                        profiles: profileRepository,
+                                        externalUrls: externalUrls,
+                                      )
+                                    : auxiliary == ShellDestination.settings &&
+                                          community != null
+                                    ? CommunitySettings(repository: community)
+                                    : AppFeaturePlaceholder(
+                                        title: '${auxiliary.label} coming soon',
+                                        description: 'This part of Balamandian is planned for a future update.',
+                                        icon: auxiliary.icon,
+                                        onBack: () => context.go('/'),
+                                      ),
+                              ),
                               routes: auxiliary == ShellDestination.tools
                                   ? [
                                       GoRoute(
                                         path: 'scheduler',
-                                        builder: (context, state) =>
-                                            SchedulerScreen(
-                                              auth: authRepository,
-                                              profiles: profileRepository,
-                                              repository: schedulerRepository!,
-                                              syncReminders: () =>
-                                                  calendarCoordinator!.refresh(
-                                                    requestPermission: true,
-                                                  ),
-                                              externalUrls: externalUrls,
+                                        pageBuilder: (context, state) =>
+                                            appContentPage(
+                                              state,
+                                              SchedulerScreen(
+                                                auth: authRepository,
+                                                profiles: profileRepository,
+                                                repository:
+                                                    schedulerRepository!,
+                                                syncReminders: () =>
+                                                    calendarCoordinator!
+                                                        .refresh(
+                                                          requestPermission:
+                                                              true,
+                                                        ),
+                                                externalUrls: externalUrls,
+                                              ),
                                             ),
                                       ),
                                       GoRoute(
                                         path: 'calendar',
-                                        builder: (context, state) =>
-                                            CampusCalendarScreen(
-                                              repository: calendarRepository!,
-                                              session: calendarSession!,
-                                              reminders: calendarCoordinator!,
-                                              externalUrls: externalUrls,
-                                              eventId: state
-                                                  .uri
-                                                  .queryParameters['event'],
+                                        pageBuilder: (context, state) =>
+                                            appContentPage(
+                                              state,
+                                              CampusCalendarScreen(
+                                                repository: calendarRepository!,
+                                                session: calendarSession!,
+                                                reminders: calendarCoordinator!,
+                                                externalUrls: externalUrls,
+                                                eventId: state
+                                                    .uri
+                                                    .queryParameters['event'],
+                                              ),
                                             ),
                                       ),
                                       GoRoute(
                                         path: 'lost-found',
-                                        builder: (context, state) =>
-                                            LostFoundScreen(
-                                              auth: authRepository,
-                                              profiles: profileRepository,
-                                              repository: lostFoundRepository!,
-                                              files: noteFiles,
+                                        pageBuilder: (context, state) =>
+                                            appContentPage(
+                                              state,
+                                              LostFoundScreen(
+                                                auth: authRepository,
+                                                profiles: profileRepository,
+                                                repository:
+                                                    lostFoundRepository!,
+                                                files: noteFiles,
+                                              ),
                                             ),
                                       ),
                                       GoRoute(
                                         path: 'notes',
-                                        builder: (context, state) =>
-                                            NotesBrowserScreen(
-                                              session: notesSession,
-                                              repository: notesRepository,
-                                              drafts: noteDrafts,
+                                        pageBuilder: (context, state) =>
+                                            appContentPage(
+                                              state,
+                                              NotesBrowserScreen(
+                                                session: notesSession,
+                                                repository: notesRepository,
+                                                drafts: noteDrafts,
+                                              ),
                                             ),
                                         routes: [
                                           GoRoute(
@@ -535,37 +563,46 @@ GoRouter createAppRouter({
                                             parentNavigatorKey: rootNavigator,
                                             onExit: (context, state) =>
                                                 notesGuard.check(),
-                                            builder: (context, state) =>
-                                                NoteEditorScreen(
-                                                  key: state.pageKey,
-                                                  noteId: state
-                                                      .pathParameters['noteId']!,
-                                                  session: notesSession,
-                                                  repository: notesRepository,
-                                                  drafts: noteDrafts,
-                                                  files: noteFiles,
-                                                  guard: notesGuard,
+                                            pageBuilder: (context, state) =>
+                                                appContentPage(
+                                                  state,
+                                                  NoteEditorScreen(
+                                                    key: state.pageKey,
+                                                    noteId: state
+                                                        .pathParameters['noteId']!,
+                                                    session: notesSession,
+                                                    repository: notesRepository,
+                                                    drafts: noteDrafts,
+                                                    files: noteFiles,
+                                                    guard: notesGuard,
+                                                  ),
                                                 ),
                                           ),
                                         ],
                                       ),
                                       GoRoute(
                                         path: 'gpa',
-                                        builder: (context, state) =>
-                                            GpaCalculatorScreen(
-                                              auth: authRepository,
-                                              profiles: profileRepository,
-                                              repository: academicRepository,
-                                              externalUrls: externalUrls,
+                                        pageBuilder: (context, state) =>
+                                            appContentPage(
+                                              state,
+                                              GpaCalculatorScreen(
+                                                auth: authRepository,
+                                                profiles: profileRepository,
+                                                repository: academicRepository,
+                                                externalUrls: externalUrls,
+                                              ),
                                             ),
                                       ),
                                       GoRoute(
                                         path: 'todo',
-                                        builder: (context, state) =>
-                                            TaskPlannerScreen(
-                                              auth: authRepository,
-                                              profiles: profileRepository,
-                                              repository: taskRepository,
+                                        pageBuilder: (context, state) =>
+                                            appContentPage(
+                                              state,
+                                              TaskPlannerScreen(
+                                                auth: authRepository,
+                                                profiles: profileRepository,
+                                                repository: taskRepository,
+                                              ),
                                             ),
                                       ),
                                     ]

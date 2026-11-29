@@ -12,12 +12,10 @@ class MarketplaceDetailPosts extends StatelessWidget {
     required this.loadingMore,
     required this.hasNext,
     required this.onLoadMore,
-    required this.onOpen,
   });
   final List<MarketplacePost> posts;
   final bool loading, loadingMore, hasNext;
   final VoidCallback onLoadMore;
-  final ValueChanged<String> onOpen;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -30,17 +28,13 @@ class MarketplaceDetailPosts extends StatelessWidget {
         for (final post in posts)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: MarketplacePostCard(
-              post: post,
-              onOpen: () => onOpen(post.place.id),
-            ),
+            child: MarketplacePostCard(post: post),
           ),
         MarketplaceLoadMore(
           hasNext: hasNext,
           pending: loadingMore,
           onPressed: onLoadMore,
           label: 'Load more posts',
-          endLabel: 'All posts loaded',
         ),
       ],
     ],
