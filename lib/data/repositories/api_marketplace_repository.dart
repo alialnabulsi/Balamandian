@@ -7,10 +7,15 @@ typedef AuthenticatedMarketplaceRequest = Future<T> Function<T>(
   Future<T> Function(String token) request,
 );
 
-class ApiMarketplaceRepository implements MarketplaceRepository {
+class ApiMarketplaceRepository
+    implements MarketplaceRepository, MarketplaceImageRefresher {
   ApiMarketplaceRepository({required this._api, required this._withSession});
   final MarketplaceApiService _api;
   final AuthenticatedMarketplaceRequest _withSession;
+  @override
+  Future<String?> refreshImage(String expiredUrl) =>
+      _run((token) => _api.refreshImage(token, expiredUrl));
+
   Future<T> _run<T>(Future<T> Function(String) operation) async {
     try {
       return await _withSession(operation);

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'marketplace_image_access.dart';
 import 'marketplace_tokens.dart';
 
-class MarketplaceImage extends StatelessWidget {
+class MarketplaceImage extends StatefulWidget {
   const MarketplaceImage({
     super.key,
     required this.url,
@@ -15,25 +16,65 @@ class MarketplaceImage extends StatelessWidget {
   final String slug, label;
   final double aspectRatio;
   @override
+  State<MarketplaceImage> createState() => _MarketplaceImageState();
+}
+
+class _MarketplaceImageState extends State<MarketplaceImage> {
+  String? _replacement;
+  bool _attempted = false;
+
+  @override
+  void didUpdateWidget(covariant MarketplaceImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _replacement = null;
+      _attempted = false;
+    }
+  }
+
+  Widget _fallback(BuildContext context, Object error, StackTrace? stack) {
+    final refresh = MarketplaceImageAccess.maybeOf(context);
+    final original = widget.url;
+    if (!_attempted &&
+        refresh != null &&
+        original != null &&
+        error is NetworkImageLoadException &&
+        error.statusCode == 410) {
+      _attempted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || widget.url != original) return;
+        try {
+          final replacement = await refresh.refreshImage(original);
+          if (mounted && widget.url == original && replacement != null) {
+            setState(() => _replacement = replacement);
+          }
+        } catch (_) {
+          // Keep the existing placeholder when the image was withdrawn.
+        }
+      });
+    }
+    return MarketplaceLocalImage(slug: widget.slug);
+  }
+
+  @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: label,
+    label: widget.label,
     excludeSemantics: true,
     child: AspectRatio(
-      aspectRatio: aspectRatio,
-      child: url == null
-          ? MarketplaceLocalImage(slug: slug)
+      aspectRatio: widget.aspectRatio,
+      child: widget.url == null
+          ? MarketplaceLocalImage(slug: widget.slug)
           : Image.network(
-              url!,
+              _replacement ?? widget.url!,
               fit: BoxFit.cover,
-              errorBuilder: (_, error, stack) =>
-                  MarketplaceLocalImage(slug: slug),
+              errorBuilder: _fallback,
               loadingBuilder: (context, child, progress) => progress == null
                   ? child
                   : Stack(
                       fit: StackFit.expand,
                       children: [
-                        MarketplaceLocalImage(slug: slug),
+                        MarketplaceLocalImage(slug: widget.slug),
                         const Center(
                           child: CircularProgressIndicator(
                             semanticsLabel: 'Loading place image',

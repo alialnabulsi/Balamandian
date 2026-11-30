@@ -32,6 +32,7 @@ import '../ui/profile/widgets/profile_screen.dart';
 import '../ui/profile/widgets/edit_profile_screen.dart';
 import '../ui/profile/widgets/member_list_screen.dart';
 import '../ui/marketplace/widgets/marketplace_screen.dart';
+import '../ui/marketplace/widgets/marketplace_image_access.dart';
 import '../ui/marketplace/widgets/place_detail_screen.dart';
 import '../domain/models/pending_registration.dart';
 import '../domain/models/auth_session.dart';
@@ -429,7 +430,12 @@ GoRouter createAppRouter({
                                 identity: identity,
                               )
                       : destination == ShellDestination.market
-                      ? MarketplaceScreen(repository: marketplaceRepository)
+                      ? MarketplaceImageAccess(
+                          repository: marketplaceRepository,
+                          child: MarketplaceScreen(
+                            repository: marketplaceRepository,
+                          ),
+                        )
                       : destination == ShellDestination.profile
                       ? ProfileScreen(
                           repository: profileRepository,
@@ -454,11 +460,14 @@ GoRouter createAppRouter({
                             path: ':placeId',
                             pageBuilder: (context, state) => appContentPage(
                               state,
-                              PlaceDetailScreen(
-                                key: state.pageKey,
-                                placeId: state.pathParameters['placeId']!,
+                              MarketplaceImageAccess(
                                 repository: marketplaceRepository,
-                                externalUrls: externalUrls,
+                                child: PlaceDetailScreen(
+                                  key: state.pageKey,
+                                  placeId: state.pathParameters['placeId']!,
+                                  repository: marketplaceRepository,
+                                  externalUrls: externalUrls,
+                                ),
                               ),
                             ),
                           ),

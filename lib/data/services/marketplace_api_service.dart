@@ -39,6 +39,36 @@ class MarketplaceApiService {
   final http.Client _client;
   final Uri _baseUrl;
   final Duration timeout;
+  String? _managedImageId(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme != _baseUrl.scheme ||
+        !uri.hasAuthority ||
+        uri.userInfo.isNotEmpty ||
+        uri.origin != _baseUrl.origin ||
+        uri.hasFragment) {
+      return null;
+    }
+    if (uri.pathSegments case ['api', 'marketplace', 'media', final id]) {
+      if (RegExp(r'^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$')
+          .hasMatch(id)) {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  Future<String?> refreshImage(String token, String url) async {
+    final id = _managedImageId(url);
+    if (id == null) return null;
+    return _request(token, 'GET', ['media', id, 'refresh'], (data) {
+      if (data case {'imageUrl': final String next}) {
+        if (_managedImageId(next) == id) return next;
+      }
+      throw const FormatException('Invalid refreshed image URL.');
+    });
+  }
+
   Future<List<MarketplaceCategory>> categories(String token) => _request(
     token,
     'GET',

@@ -22,6 +22,37 @@ MarketplaceApiService api(
 http.Response envelope(Object? data, {int status = 200}) =>
     http.Response(jsonEncode({'data': data}), status);
 void main() {
+  test('refreshes only managed images on the configured API origin', () async {
+    const link =
+        'https://api.example.test/api/marketplace/media/$marketPlaceId';
+    var requests = 0;
+    var responseUrl = '$link?e=2&s=fixture';
+    final service = api((request) async {
+      requests++;
+      expect(request.headers['Authorization'], 'Bearer fixture');
+      expect(request.url.toString(), '$link/refresh');
+      return envelope({'imageUrl': responseUrl});
+    });
+    addTearDown(service.close);
+    expect(
+      await service.refreshImage('fixture', '$link?e=1&s=fixture'),
+      responseUrl,
+    );
+    expect(
+      await service.refreshImage(
+        'fixture',
+        link.replaceFirst('api.example.test', 'images.example.test'),
+      ),
+      isNull,
+    );
+    expect(requests, 1);
+    responseUrl = 'https://images.example.test/redirected.webp';
+    await expectLater(
+      service.refreshImage('fixture', link),
+      throwsA(MarketplaceFailure.invalidResponse),
+    );
+  });
+
   test('validates origin and timeout using auth-compatible policy', () {
     for (final url in [
       'http://api.example.test',

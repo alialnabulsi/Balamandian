@@ -1,5 +1,9 @@
 import '../../domain/models/marketplace_models.dart';
 
+abstract interface class MarketplaceImageRefresher {
+  Future<String?> refreshImage(String expiredUrl);
+}
+
 abstract class MarketplaceRepository {
   Future<List<MarketplaceCategory>> categories();
   Future<MarketplacePage<MarketplacePlaceSummary>> places({
