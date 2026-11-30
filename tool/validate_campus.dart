@@ -5,10 +5,14 @@ import 'package:balamandian/data/services/campus_dataset_service.dart';
 void main(List<String> arguments) {
   final directory = arguments.isEmpty ? 'assets/maps/campus' : arguments.single;
   try {
+    final metadata = File('$directory/campus.json').readAsStringSync();
+    const site = CampusDatasetService.siteFeaturesFile;
     final data = CampusDatasetService().parse({
-      'campus': File('$directory/campus.json').readAsStringSync(),
+      'campus': metadata,
       for (final name in CampusDatasetService.files)
         name: File('$directory/$name.geojson').readAsStringSync(),
+      if (CampusDatasetService.includesSiteFeatures(metadata))
+        site: File('$directory/$site.geojson').readAsStringSync(),
     });
     final remaining = data.nodes.keys.toSet();
     var components = 0;
@@ -34,6 +38,10 @@ void main(List<String> arguments) {
     stdout.writeln(
       '${data.destinations.length} destinations, ${data.entrances.length} entrances, '
       '${data.nodes.length} nodes, ${data.edges.length} edges, $components weak components (restricted edges excluded).',
+    );
+    stdout.writeln(
+      '${(data.buildings['features'] as List).length} building sections, '
+      '${(data.siteFeatures['features'] as List).length} site features.',
     );
     if (components > 1) {
       stdout.writeln(

@@ -14,11 +14,15 @@ class CampusDestination {
     this.buildingId,
     this.image,
     this.description,
+    this.heightMetres,
+    this.verification,
   });
   final String id, name, code, category;
   final GeoPoint point;
   final List<String> aliases, entranceIds;
   final String? buildingId, image, description;
+  final double? heightMetres;
+  final String? verification;
 }
 
 class CampusEntrance {
@@ -87,6 +91,7 @@ class CampusData {
     required this.buildings,
     required this.replacementAreas,
     required this.boundary,
+    this.siteFeatures = const {'type': 'FeatureCollection', 'features': []},
   });
   final String id, revision, name;
   final GeoPoint center;
@@ -96,7 +101,7 @@ class CampusData {
   final Map<String, CampusEntrance> entrances;
   final Map<String, PedestrianNode> nodes;
   final Map<String, PedestrianEdge> edges;
-  final Json buildings, replacementAreas, boundary;
+  final Json buildings, replacementAreas, boundary, siteFeatures;
   bool get routingAvailable => edges.isNotEmpty && entrances.isNotEmpty;
 }
 

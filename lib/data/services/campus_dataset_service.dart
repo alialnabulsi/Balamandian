@@ -5,6 +5,7 @@ import '../../domain/models/campus/geo_point.dart';
 
 /// Strict shared parser used by the asset repository and the GIS validation CLI.
 class CampusDatasetService {
+  static const siteFeaturesFile = 'site_features';
   static const files = [
     'boundary',
     'buildings',
@@ -15,11 +16,18 @@ class CampusDatasetService {
     'pedestrian_edges',
   ];
 
+  static bool includesSiteFeatures(String metadata) =>
+      (jsonDecode(metadata) as Json)[siteFeaturesFile] == true;
+
   CampusData parse(Map<String, String> documents) {
     final meta = _object(jsonDecode(documents['campus']!), 'campus');
     if (meta['schema_version'] != 1) _fail('Unsupported schema_version.');
+    final hasSiteFeatures = meta[siteFeaturesFile] == true;
+    if (hasSiteFeatures && !documents.containsKey(siteFeaturesFile)) {
+      _fail('Missing campus site features.');
+    }
     final collections = <String, Json>{};
-    for (final name in files) {
+    for (final name in [...files, if (hasSiteFeatures) siteFeaturesFile]) {
       final collection = _object(jsonDecode(documents[name]!), name);
       if (collection['type'] != 'FeatureCollection' ||
           collection['features'] is! List) {
@@ -33,7 +41,13 @@ class CampusDatasetService {
         final id = _text(p, 'id');
         if (!ids.add(id)) _fail('$name: duplicate id $id.');
         final g = _object(f['geometry'], '$name geometry');
-        if (['boundary', 'buildings', 'replacement_areas'].contains(name)) {
+        if (name == siteFeaturesFile) {
+          _siteFeature(p, g);
+        } else if ([
+          'boundary',
+          'buildings',
+          'replacement_areas',
+        ].contains(name)) {
           _polygon(g);
           _text(p, 'source');
           _text(p, 'revision');
@@ -68,6 +82,11 @@ class CampusDatasetService {
       if (base < 0 || height <= base) {
         _fail('Height must exceed nonnegative base_height.');
       }
+      final render = p['render'];
+      if (render != null &&
+          !['preserve', 'create', 'replace'].contains(render)) {
+        _fail('Invalid building render decision.');
+      }
       if (p['levels'] != null &&
           (p['levels'] is! int || (p['levels'] as int) < 1)) {
         _fail('Invalid levels.');
@@ -78,6 +97,8 @@ class CampusDatasetService {
       final p = f['properties'] as Json;
       _text(p, 'source');
       _text(p, 'revision');
+      final height = p['height_m'] == null ? null : _number(p, 'height_m');
+      if (height != null && height <= 0) _fail('Invalid destination height.');
       final d = CampusDestination(
         id: _text(p, 'id'),
         name: _text(p, 'name'),
@@ -89,6 +110,8 @@ class CampusDatasetService {
         buildingId: _optionalText(p, 'building_id'),
         image: _optionalText(p, 'image'),
         description: _optionalText(p, 'description'),
+        heightMetres: height?.toDouble(),
+        verification: _optionalText(p, 'verification'),
       );
       // A destination may reference a stable building ID without a custom footprint.
       destinations[d.id] = d;
@@ -225,7 +248,36 @@ class CampusDatasetService {
       buildings: collections['buildings']!,
       replacementAreas: collections['replacement_areas']!,
       boundary: collections['boundary']!,
+      siteFeatures: collections[siteFeaturesFile] ?? featureCollection([]),
     );
+  }
+
+  void _siteFeature(Json properties, Json geometry) {
+    _text(properties, 'source');
+    _text(properties, 'revision');
+    _text(properties, 'verification');
+    switch (_text(properties, 'kind')) {
+      case 'tree':
+        if (geometry['type'] != 'Point' ||
+            _number(properties, 'radius_m') <= 0) {
+          _fail('Invalid tree geometry or crown radius.');
+        }
+        GeoPoint.parse(geometry['coordinates']);
+      case 'walkway' || 'road':
+        final points = geometry['coordinates'];
+        if (geometry['type'] != 'LineString' ||
+            points is! List ||
+            points.length < 2) {
+          _fail('Invalid site line.');
+        }
+        if (lineLength(points.map(GeoPoint.parse).toList()) <= .1) {
+          _fail('Degenerate site line.');
+        }
+      case 'sports' || 'greenspace' || 'gate' || 'parking':
+        _polygon(geometry);
+      default:
+        _fail('Unknown campus site feature kind.');
+    }
   }
 
   Iterable<Json> _features(Json collection) =>

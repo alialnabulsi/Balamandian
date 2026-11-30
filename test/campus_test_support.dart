@@ -12,10 +12,14 @@ import 'package:balamandian/ui/map/mapbox/campus_map_adapter.dart';
 
 Map<String, String> campusDocuments({bool fixture = true}) {
   final path = fixture ? 'assets/maps/fixtures' : 'assets/maps/campus';
+  final metadata = File('$path/campus.json').readAsStringSync();
+  const site = CampusDatasetService.siteFeaturesFile;
   return {
-    'campus': File('$path/campus.json').readAsStringSync(),
+    'campus': metadata,
     for (final file in CampusDatasetService.files)
       file: File('$path/$file.geojson').readAsStringSync(),
+    if (CampusDatasetService.includesSiteFeatures(metadata))
+      site: File('$path/$site.geojson').readAsStringSync(),
   };
 }
 

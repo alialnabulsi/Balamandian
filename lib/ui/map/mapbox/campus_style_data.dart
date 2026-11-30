@@ -12,11 +12,13 @@ abstract final class CampusStyleData {
         .where((f) => f['properties']['approved'] == true)
         .map((f) => f['properties']['building_id'])
         .toSet();
-    return featureCollection(
-      (data.buildings['features'] as List).cast<Json>().where(
-        (f) => ids.contains(f['properties']['building_id']),
-      ),
-    );
+    return featureCollection([
+      for (final f in (data.buildings['features'] as List).cast<Json>())
+        if (f['properties']['render'] == 'create' ||
+            (f['properties']['render'] != 'preserve' &&
+                ids.contains(f['properties']['building_id'])))
+          {...f, 'id': f['properties']['id']},
+    ]);
   }
 
   static Json clips(CampusData data) {
@@ -34,8 +36,16 @@ abstract final class CampusStyleData {
 
   static Json destinations(CampusData data) => featureCollection(
     data.destinations.values.map(
-      (d) =>
-          pointFeature(d.point, {'id': d.id, 'name': d.name, 'code': d.code}),
+      (d) => pointFeature(d.point, {
+        'id': d.id,
+        'name': d.name,
+        'code': d.code,
+        'priority':
+            data.fixture ||
+                ['Campus', 'Gates', 'Library', 'Sports'].contains(d.category)
+            ? 0
+            : 1,
+      }),
     ),
   );
   static Json route(CampusRoute? route) => featureCollection(
@@ -83,36 +93,31 @@ abstract final class CampusStyleData {
       'type': 'fill-extrusion',
       'source': 'campus-buildings',
       'slot': 'middle',
+      'layout': {'fill-extrusion-edge-radius': .2},
       'paint': {
         'fill-extrusion-height': ['get', 'height'],
         'fill-extrusion-base': ['get', 'base_height'],
         'fill-extrusion-base-alignment': 'terrain',
-        'fill-extrusion-height-alignment': 'terrain',
-        'fill-extrusion-color': CampusMapTokens.building,
+        'fill-extrusion-height-alignment': 'flat',
+        'fill-extrusion-color': buildingColor,
         'fill-extrusion-opacity': 1,
-      },
-    },
-    {
-      'id': 'campus-selected',
-      'type': 'fill-extrusion',
-      'source': 'campus-buildings',
-      'slot': 'middle',
-      'filter': [
-        '==',
-        ['get', 'building_id'],
-        '',
-      ],
-      'paint': {
-        'fill-extrusion-height': [
-          '+',
-          ['get', 'height'],
-          .15,
+        'fill-extrusion-cast-shadows': true,
+        'fill-extrusion-vertical-gradient': true,
+        'fill-extrusion-ambient-occlusion-intensity': .25,
+        'fill-extrusion-emissive-strength': [
+          'case',
+          buildingSelected,
+          [
+            'interpolate',
+            ['linear'],
+            ['measure-light', 'brightness'],
+            0,
+            .52,
+            .5,
+            0,
+          ],
+          0,
         ],
-        'fill-extrusion-base': ['get', 'base_height'],
-        'fill-extrusion-base-alignment': 'terrain',
-        'fill-extrusion-height-alignment': 'terrain',
-        'fill-extrusion-color': CampusMapTokens.selection,
-        'fill-extrusion-opacity': 1,
       },
     },
     {
@@ -144,9 +149,41 @@ abstract final class CampusStyleData {
       'type': 'symbol',
       'source': 'campus-destinations',
       'slot': 'top',
+      'filter': [
+        'step',
+        ['zoom'],
+        [
+          '==',
+          ['get', 'priority'],
+          0,
+        ],
+        17.5,
+        true,
+      ],
       'layout': {
+        'symbol-sort-key': ['get', 'priority'],
         'icon-image': 'campus-pin',
         'icon-anchor': 'bottom',
+        'icon-allow-overlap': false,
+        'icon-pitch-alignment': 'viewport',
+        'icon-rotation-alignment': 'viewport',
+      },
+      'paint': {'icon-emissive-strength': 1},
+    },
+    {
+      'id': 'campus-destination-selected-pin',
+      'type': 'symbol',
+      'source': 'campus-destinations',
+      'slot': 'top',
+      'filter': [
+        '==',
+        ['get', 'id'],
+        '',
+      ],
+      'layout': {
+        'icon-image': 'campus-pin-selected',
+        'icon-anchor': 'bottom',
+        'icon-size': 1.15,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
         'icon-pitch-alignment': 'viewport',
@@ -159,6 +196,7 @@ abstract final class CampusStyleData {
       'type': 'symbol',
       'source': 'campus-destinations',
       'slot': 'top',
+      'minzoom': 17.25,
       'layout': {
         'text-field': ['get', 'name'],
         'text-size': 12,
@@ -239,5 +277,18 @@ abstract final class CampusStyleData {
         'circle-emissive-strength': 1,
       },
     },
+  ];
+
+  static const buildingColor = [
+    'case',
+    buildingSelected,
+    CampusMapTokens.buildingSelection,
+    CampusMapTokens.building,
+  ];
+
+  static const buildingSelected = [
+    'boolean',
+    ['feature-state', 'selected'],
+    false,
   ];
 }

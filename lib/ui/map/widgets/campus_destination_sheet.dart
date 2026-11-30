@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/campus/campus_data.dart';
+import 'campus_destination_geography.dart';
 
 class CampusDestinationSheet extends StatelessWidget {
   const CampusDestinationSheet({
@@ -42,6 +43,7 @@ class CampusDestinationSheet extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 16),
           child: Text(description),
         ),
+      CampusDestinationGeography(destination: destination),
       if (directionsAvailable)
         FilledButton.icon(
           onPressed: onDirections,

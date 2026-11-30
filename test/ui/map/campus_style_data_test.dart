@@ -30,5 +30,43 @@ void main() {
     );
     expect(extrusion['paint']['fill-extrusion-height'], ['get', 'height']);
     expect(extrusion['paint']['fill-extrusion-base'], ['get', 'base_height']);
+    expect(
+      extrusion['paint']['fill-extrusion-color'],
+      CampusStyleData.buildingColor,
+    );
+    expect(
+      CampusStyleData.overlayLayers.where(
+        (layer) => layer['type'] == 'fill-extrusion',
+      ),
+      hasLength(1),
+    );
+  });
+
+  test('Production extrudes create and approved replace decisions only', () {
+    final data = CampusDatasetService().parse(campusDocuments(fixture: false));
+    final extrusions =
+        CampusStyleData.approvedBuildings(data)['features'] as List;
+    final clips = CampusStyleData.clips(data)['features'] as List;
+    expect(
+      extrusions.map((f) => f['id']).toSet(),
+      hasLength(extrusions.length),
+    );
+    expect(extrusions.every((f) => f['id'] == f['properties']['id']), isTrue);
+    final clippedIds = clips.map((f) => f['properties']['building_id']).toSet();
+    expect(extrusions.map((f) => f['properties']['render']).toSet(), {
+      'create',
+      'replace',
+    });
+    expect(
+      extrusions
+          .where((f) => f['properties']['render'] == 'replace')
+          .map((f) => f['properties']['building_id'])
+          .toSet(),
+      clippedIds,
+    );
+    expect(
+      extrusions.any((f) => f['properties']['building_id'] == 'uob-survey-b42'),
+      isTrue,
+    );
   });
 }

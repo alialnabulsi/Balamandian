@@ -322,7 +322,7 @@ void main() {
       );
       addTearDown(vm.dispose);
       await vm.load();
-      await vm.select(production.destinations.values.single);
+      await vm.select(production.destinations['uob-campus']!);
       expect(vm.directionsAvailable, isFalse);
       vm.directions();
       expect(vm.mode, CampusMapMode.selected);

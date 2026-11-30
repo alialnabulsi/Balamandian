@@ -1,0 +1,52 @@
+{
+  "names": {
+    "5": ["Faculty of Humanities", "Academic", ["Arts", "Humanities"]],
+    "7": ["Issam Fares Auditorium", "Facilities", ["Auditorium", "Hariri"]],
+    "8": ["Faculty of Technology", "Academic", ["Technology building", "Medical School wing"]],
+    "9": ["Issam Fares Library Learning Center", "Library", ["Library", "Main Campus Library", "Issam M. Fares Library"]],
+    "15": ["Mechanical and Civil Engineering Labs", "Academic", ["Mechanical Labs", "Civil Labs"]],
+    "16": ["Engineering Complex", "Academic", ["Faculty of Engineering", "Computer and Electrical Engineering", "EC"]],
+    "17": ["Chemical Engineering", "Academic", ["Maroun Semaan building", "Department of Chemical Engineering"]],
+    "18": ["Zakhem Building", "Student services", ["Student Activities Building", "Office of Student Affairs", "OSA", "Student Union Building"]],
+    "19": ["Administration Building", "Administration", ["New Administration Building", "Administration"]],
+    "41": ["Southeast campus-area structure", "Facilities", []],
+    "43": ["West Campus Parking Structure", "Parking", ["West parking", "Campus parking", "Parking"]],
+    "44": ["North Engineering Hall", "Facilities", ["Green-roof hall", "Mechanical and Civil Engineering Labs"]],
+    "45": ["Hall south of Faculty Tower", "Facilities", []],
+    "46": ["Campus Building northwest of Engineering", "Facilities", []],
+    "47": ["Campus Building at north survey edge", "Facilities", []],
+    "48": ["North Campus Light-roof Structure", "Facilities", []],
+    "49": ["West Campus Small Structure", "Facilities", []]
+  },
+  "orthomosaic_features": [
+    ["green-field", "sports", "Green Field", [[682,702],[856,664],[913,939],[740,975]], "polygon"],
+    ["athletics-track", "sports", "Athletics Track", [[648,657],[766,595],[822,596],[872,621],[910,688],[953,901],[960,954],[929,1005],[887,1025],[830,1037],[773,1023],[728,989],[702,944],[673,819]], "polygon"],
+    ["east-woodland", "greenspace", "East Campus Woodland", [[972,650],[1048,617],[1119,643],[1196,666],[1240,631],[1272,697],[1258,758],[1187,793],[1113,864],[1028,937],[1012,871]], "polygon"],
+    ["north-woodland", "greenspace", "North Campus Woodland", [[738,107],[808,38],[874,47],[1000,113],[1081,138],[1063,258],[982,269],[889,298],[792,300],[691,325],[664,278]], "polygon"],
+    ["west-woodland", "greenspace", "West Campus Woodland", [[57,801],[113,807],[171,858],[251,1005],[314,1115],[379,1228],[359,1244],[213,1124],[116,1030],[54,954]], "polygon"],
+    ["southwest-parking", "parking", "Southwest Campus Parking", [[187,797],[250,820],[292,853],[439,992],[440,1027],[407,1016],[352,982],[226,879]], "polygon"],
+    ["track-east-walk", "walkway", "Track east-side walkway", [[890,611],[903,630],[920,674],[934,730],[945,798],[960,871],[977,928],[976,948]], "line"],
+    ["track-south-walk", "walkway", "Track south-side walkway", [[726,1031],[749,1043],[789,1056],[832,1063],[875,1060],[915,1046],[952,1019]], "line"],
+    ["track-west-walk", "walkway", "Track west-side walkway", [[639,637],[648,670],[662,720],[672,775],[684,831],[691,880],[711,956],[722,984]], "line"],
+    ["engineering-track-walk", "walkway", "Engineering to track walkway", [[653,626],[685,621],[728,614],[762,607],[800,603],[843,602],[872,609]], "line"],
+    ["library-front-walk", "walkway", "Library south-side walkway", [[411,709],[436,696],[469,677],[500,655],[530,634],[570,614]], "line"],
+    ["zakhem-east-walk", "walkway", "Zakhem east-side walkway", [[602,695],[612,721],[619,757],[621,785]], "line"],
+    ["admin-east-walk", "walkway", "Administration east-side walkway", [[629,807],[633,836],[647,908],[659,970],[667,1008]], "line"],
+    ["engineering-front-walk", "walkway", "Engineering west-side walkway", [[621,535],[617,556],[624,588],[629,608]], "line"],
+    ["tower-link-walk", "walkway", "Faculty Tower approach", [[854,578],[874,561],[882,549]], "line"],
+    ["central-west-road", "road", "West Campus Road", [[213,500],[237,532],[265,572],[290,608],[320,644],[352,682],[380,724],[410,762],[442,800],[477,852],[506,904],[527,955],[523,1014],[502,1074]], "line"],
+    ["eastern-road", "road", "East Campus Road", [[664,276],[677,305],[696,349],[707,369],[725,385],[758,400],[809,413],[867,428],[910,444],[936,471],[954,508],[973,555],[984,601],[995,667],[1005,759],[1008,835],[1006,907],[999,957]], "line"],
+    ["south-campus-approach", "road", "South Campus Approach", [[422,1280],[434,1229],[433,1190],[416,1147],[390,1104],[355,1058],[313,1005],[268,949],[215,889],[160,831],[109,769],[50,703],[23,662]], "line"],
+    ["south-track-road", "road", "South Track Road", [[502,1075],[538,1049],[593,1038],[644,1038],[695,1041],[737,1056],[781,1070],[815,1084]], "line"]
+  ],
+  "unresolved": [
+    ["campus-operational-boundary", "The drawing labels a campus limit but the linework does not define a verified closed operational boundary. OSM's main area is limited to the core. Request the facilities boundary."],
+    ["secondary-gates", "CAD and OSM show candidate access points. Their current names and public access could not be confirmed."],
+    ["building-doors", "Roof and floor plans do not resolve outdoor threshold position or access status. Validate in the field before adding door markers."],
+    ["stairs-and-ramps", "Architectural and CAD candidates are retained in the master. Field-check extents, uses, grades and crossings."],
+    ["khoury", "The hand polygon named Khoury intersects Technology, Library and a separate survey roof. Confirm the official limits and name before making it a separate building or alias."],
+    ["building-47", "North-edge solar roof overlaps the Humanities footprint by about 281 square metres. Retain as unresolved until ownership of the shared outline is confirmed."],
+    ["sports-parking-field-verification", "Surface traces describe visible form on 21 January 2025. Check vehicle permissions, parking designations and public access on site."],
+    ["survey-vertical-reference", "Pix4D vertical datum is unnamed. Source export offsets are not a surveyed conversion to mean sea level."]
+  ]
+}

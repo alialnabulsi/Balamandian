@@ -1,30 +1,24 @@
-# Campus geographic data contract (schema 1)
+﻿# Campus geographic data contract (schema 1)
 
 Production geography belongs here. `../fixtures/` is synthetic London test data;
 it must never be copied into this directory as real university geography.
 The loader selects fixtures only in debug builds with `CAMPUS_MAP_FIXTURES=true`.
 
-Current revision: `2026-11-20-foundation-1`. All GeoJSON uses RFC 7946 WGS84
-coordinates **[longitude, latitude]**, with no Z/M coordinate. Distances and
-relative building dimensions are metres. Preserve stable IDs when revising a
-feature; do not use array indices as IDs. IDs contain letters, digits, `.`, `:`,
-`_` or `-`, start with a letter/digit, and are unique within their collection.
-`building_id` groups multiple height sections and may be shared across sections.
+Current revision `2026-11-30-stage1-1`. All GeoJSON uses RFC 7946 WGS 84
+longitude and latitude. Heights are relative visual estimates in metres.
+`building_id` groups roof sections. Stable IDs and per-feature provenance are
+part of the export.
 
-## Evidence and missing data
+## Geographic coverage
 
-The only production point is the University of Balamand campus reference
-`[35.7836648, 34.3643747]`, from the **Al Koura Campus** map destination linked by
-the [university contact page](https://www.balamand.edu.lb/ContactUs/Pages/ContactUs.aspx).
-It is neither a building entrance nor a routing node. Its name and geographic
-reference are sourced; the description states the current dataset limitation.
-
-The `camera_bounds` in `campus.json` are an intentionally provisional viewing
-envelope. They are not the campus property boundary. No surveyed boundary,
-building footprint, height, replacement mask, individual campus destination,
-entrance or pedestrian path was available in the repository. Those collections
-are empty. A point on a general map is insufficient evidence for an entrance or
-a safe walking connection. Routing stays unavailable until verified data arrives.
+Stage 1 reconciles the 2020 CAD plan, 2025 Pix4D data, and two locally supplied
+vector exports. The catalog covers the 49 included building footprints and
+additional named places. The `uob-campus` reference comes from the university
+contact page. Its camera envelope remains provisional. The operational boundary,
+verified door thresholds, entrances and pedestrian graph remain outside the
+published source revision. `site_features.geojson` carries physical surface
+traces and has no routing semantics. See the [Stage 1 report](../../../Docs/campus-stage-1.md)
+and [reproduction workflow](../../../tool/campus_stage1/README.md).
 
 ## Files and fields
 
@@ -35,10 +29,11 @@ and approver; `revision` identifies the data revision, not a runtime timestamp.
 
 | File | Geometry | Required properties | Optional properties |
 | --- | --- | --- | --- |
+| `site_features.geojson` | Point, LineString, Polygon or MultiPolygon by `kind` | `id`, `kind`, `source`, `revision`, `verification`, `radius_m` for trees | `name` for named surfaces |
 | `boundary.geojson` | Polygon/MultiPolygon | `id`, `source`, `revision` | institutional survey reference |
-| `buildings.geojson` | Polygon/MultiPolygon | `id` (section), `building_id` (shared building), `name`, `code`, `category`, `height`, `base_height`, `source`, `revision` | `levels` (positive integer) |
+| `buildings.geojson` | Polygon/MultiPolygon | `id` (section), `building_id` (shared building), `name`, `code`, `category`, `height`, `base_height`, `source`, `revision` | `levels` (positive integer), `render`, `verification`, `height_status` |
 | `replacement_areas.geojson` | Polygon/MultiPolygon | `id`, `building_id`, `approved` (boolean), `source`, `revision` | review notes |
-| `destinations.geojson` | Point | `id`, `name`, `code`, `category`, `source`, `revision` | `aliases` (strings), `building_id`, `entrance_ids` (strings), `image` (approved bundled asset path), `description` |
+| `destinations.geojson` | Point | `id`, `name`, `code`, `category`, `source`, `revision` | `aliases` (strings), `building_id`, `entrance_ids` (strings), `image` (approved bundled asset path), `description`, `height_m`, `verification` |
 | `entrances.geojson` | Point | `id`, `name`, `destination_id`, `node_id` | `building_id`, provenance |
 | `pedestrian_nodes.geojson` | Point | `id`, `type`, `source`, `revision` | `destination_id`, `building_id` |
 | `pedestrian_edges.geojson` | LineString | `id`, `from`, `to`, `distance_m`, `type`, `bidirectional` (boolean), `accessibility` | `restricted` (boolean, default false), `slope` (signed rise/run), provenance |
@@ -79,10 +74,10 @@ A replacement area must reference valid custom geometry. Only `approved=true`
 areas activate clipping and their custom sections. Keep mask geometry separate:
 it may need to cover the complete outdated basemap building, not just the new
 footprint. Inspect neighboring buildings, trees and labels before approval.
-No mask or extrusion is active in the production dataset today.
+`render=create` activates custom building geometry without a replacement mask. A `replace` decision activates a custom extrusion with an approved mask. `preserve` keeps the Standard building visible and uses the catalog footprint to identify the rendered feature for selection where the match is reliable. Older fixture geometry still uses its approved mask as the activation signal.
 
 `campus.json` requires `schema_version: 1`, `id`, `revision`, `name`, `center`,
-`camera_bounds: [southwest, northeast]`, `provisional_bounds` and `fixture`.
+`camera_bounds: [southwest, northeast]`, `provisional_bounds` and `fixture`. The optional `site_features: true` flag enables the additional asset.
 Update the revision and provenance whenever geography changes. A camera envelope
 does not mean off-campus tiles become invisible. A supplied boundary is drawn
 as a subtle outline; no invented outside-campus mask is generated.

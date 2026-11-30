@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "uob-qalhat",
-  "revision": "2026-11-20-foundation-1",
+  "revision": "2026-11-30-stage1-1",
   "name": "University of Balamand",
   "center": [
     35.7836648,
@@ -19,7 +19,8 @@
   ],
   "provisional_bounds": true,
   "fixture": false,
-  "source": "University contact page, Al Koura Campus Google map destination link",
+  "site_features": true,
+  "source": "2020 Campus Mass Plan, Pix4D UNI 2025 and reconciled campus survey export",
   "source_url": "https://www.balamand.edu.lb/ContactUs/Pages/ContactUs.aspx",
-  "notes": "Center is a campus reference, not a verified entrance. Bounds are a provisional viewing envelope, not a surveyed campus boundary."
+  "notes": "Partial current-survey coverage. Site features are display geometry. No verified operational boundary or routing graph."
 }

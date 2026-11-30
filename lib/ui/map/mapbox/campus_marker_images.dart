@@ -9,7 +9,7 @@ abstract final class CampusMarkerImages {
   static Future<void> install(mb.MapboxMap map) async {
     for (final entry in {
       'campus-pin': CampusMapTokens.destination,
-      'campus-pin-selected': CampusMapTokens.selection,
+      'campus-pin-selected': CampusMapTokens.buildingSelection,
     }.entries) {
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder)..scale(2);

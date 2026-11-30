@@ -103,19 +103,20 @@ class _MapboxCampusSurfaceState extends State<MapboxCampusSurface> {
     if (_adapter case final adapter?) {
       await widget.model.attach(adapter, dark: _dark);
       if (mounted && widget.model.mapError == null) {
-        _selectionInteractions(adapter.map);
+        _selectionInteractions(adapter);
         widget.onReady?.call(adapter);
       }
     }
   }
 
-  void _selectionInteractions(mb.MapboxMap map) {
+  void _selectionInteractions(MapboxCampusAdapter adapter) {
+    final map = adapter.map;
     // Custom layers must exist before their interactions are registered.
     for (final id in [
       'campus-destination-dots',
       'campus-destination-labels',
+      'campus-destination-selected-pin',
       'campus-buildings',
-      'campus-selected',
     ]) {
       if (_selectionInstalled) map.removeInteraction('$id-tap');
       map.addInteraction(
@@ -135,10 +136,19 @@ class _MapboxCampusSurfaceState extends State<MapboxCampusSurface> {
               unawaited(widget.model.selectBuilding(building));
             }
           }
-        }, radius: 24),
+        }, radius: id == 'campus-buildings' ? null : 24),
         interactionID: '$id-tap',
       );
     }
+    const native = 'campus-native-building-tap';
+    if (_selectionInstalled) map.removeInteraction(native);
+    map.addInteraction(
+      mb.TapInteraction(mb.StandardBuildings(), (feature, _) {
+        final id = adapter.nativeBuilding(feature);
+        if (id != null) unawaited(widget.model.selectBuilding(id));
+      }, stopPropagation: false),
+      interactionID: native,
+    );
     _selectionInstalled = true;
   }
 
@@ -160,9 +170,19 @@ class _MapboxCampusSurfaceState extends State<MapboxCampusSurface> {
           styleUri: mb.MapboxStyles.STANDARD,
           onMapCreated: _created,
           onStyleLoadedListener: (_) => _styleLoaded(),
-          onMapLoadedListener: (_) => widget.model.mapReady(),
-          onCameraChangeListener: (event) =>
-              widget.model.cameraChanged(event.cameraState.bearing),
+          onMapLoadedListener: (_) {
+            widget.model.mapReady();
+            _adapter?.selectionCameraChanged();
+          },
+          onMapIdleListener: (_) {
+            if (_adapter case final adapter?) {
+              unawaited(_safe(adapter.refreshBuildingSelection));
+            }
+          },
+          onCameraChangeListener: (event) {
+            _adapter?.selectionCameraChanged();
+            widget.model.cameraChanged(event.cameraState.bearing);
+          },
           onMapLoadErrorListener: (_) => widget.model.mapFailed(),
         ),
       ),

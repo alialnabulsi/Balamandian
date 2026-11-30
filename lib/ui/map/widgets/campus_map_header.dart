@@ -14,7 +14,7 @@ class CampusMapHeader extends StatelessWidget {
     children: [
       if (!model.navigating)
         CampusSearchBar(
-          query: model.query,
+          query: model.searching ? model.query : '',
           searching: model.searching,
           onChanged: model.searchFor,
           onFocus: model.beginSearch,

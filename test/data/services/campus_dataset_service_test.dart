@@ -7,13 +7,23 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../campus_test_support.dart';
 
 void main() {
-  test('Production contains a sourced campus reference and no invented paths or footprints', () {
+  test('Production catalog and site geometry have no routing graph', () {
     final data = CampusDatasetService().parse(campusDocuments(fixture: false));
     expect(data.fixture, isFalse);
-    expect(data.destinations.values.single.code, 'UOB');
+    expect(data.destinations['uob-campus']!.code, 'UOB');
+    expect(data.destinations.values, hasLength(greaterThan(45)));
+    expect(
+      data.destinations.values.where((d) => d.buildingId != null),
+      isNotEmpty,
+    );
     expect(data.nodes, isEmpty);
     expect(data.edges, isEmpty);
-    expect(data.buildings['features'], isEmpty);
+    expect(data.buildings['features'], isNotEmpty);
+    final siteFeatures = data.siteFeatures['features'] as List;
+    expect(
+      siteFeatures.map((f) => f['properties']['kind']).toSet(),
+      containsAll(['tree', 'walkway', 'road', 'gate', 'sports', 'parking']),
+    );
     expect(data.boundary['features'], isEmpty);
     expect(data.routingAvailable, isFalse);
     expect(data.provisionalBounds, isTrue);

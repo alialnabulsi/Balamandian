@@ -33,6 +33,7 @@ void main() {
     bool dark = false,
     GlobalKey? boundary,
     bool production = false,
+    bool nativeFallback = false,
     FakeCampusMapAdapter? adapter,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -66,11 +67,15 @@ void main() {
             key: boundary,
             child: CampusMapScreen(
               model: model,
-              surfaceBuilder: (context, top, bottom) => const ColoredBox(
-                key: ValueKey('map-renderer'),
-                color: Color(0xffdfe8e5),
-                child: Center(child: Text('FAKE MAP · rendering boundary')),
-              ),
+              surfaceBuilder: nativeFallback
+                  ? null
+                  : (context, top, bottom) => const ColoredBox(
+                      key: ValueKey('map-renderer'),
+                      color: Color(0xffdfe8e5),
+                      child: Center(
+                        child: Text('FAKE MAP · rendering boundary'),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -78,6 +83,49 @@ void main() {
     );
     await tester.pumpAndSettle();
     return model;
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets(
+      'Production building details fit in ${dark ? 'dark' : 'light'} mode',
+      (tester) async {
+        final boundary = GlobalKey();
+        final model = await pump(
+          tester,
+          dark: dark,
+          production: true,
+          nativeFallback: true,
+          boundary: boundary,
+        );
+        await model.selectBuilding('uob-survey-b09');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Issam Fares Library Learning Center'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('2025 aerial imagery'), findsOneWidget);
+        expect(find.text('Walking directions coming soon'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        if (const bool.fromEnvironment('CAPTURE_UI')) {
+          await tester.runAsync(() async {
+            final layer =
+                boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final image = await layer.toImage(pixelRatio: 2);
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            image.dispose();
+            final file = File(
+              'build/campus-stage-1/screenshots/library-${dark ? 'dark' : 'light'}-flutter.png',
+            );
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes!.buffer.asUint8List());
+          });
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
 
   testWidgets(
@@ -129,9 +177,12 @@ void main() {
       expect(find.byType(CampusPanel), findsNothing);
       await tester.tap(find.byTooltip('Search campus'));
       await tester.pumpAndSettle();
-      expect(find.byType(CampusCategoryFilters), findsNothing);
-      await tester.tap(find.text('University of Balamand'));
+      expect(find.byType(CampusCategoryFilters), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Main Campus Library');
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Issam Fares Library Learning Center'));
+      await tester.pumpAndSettle();
+      expect(model.selected?.buildingId, 'uob-survey-b09');
       expect(find.text('Directions'), findsNothing);
       expect(find.text('Walking directions coming soon'), findsOneWidget);
       await tester.tap(find.byTooltip('Close map panel'));

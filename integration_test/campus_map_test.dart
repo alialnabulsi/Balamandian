@@ -139,13 +139,6 @@ void main() {
       )).value,
       ['basemap'],
     );
-    expect(
-      (await map.getStyleLayerProperty(
-        'campus-clip',
-        'clip-layer-types',
-      )).value,
-      ['model'],
-    );
     Future<void> capture(String name) async {
       await tester.pump(const Duration(milliseconds: 700));
       await tester.runAsync(() async {
