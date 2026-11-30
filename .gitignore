@@ -15,6 +15,7 @@ config/*.local.json
 .swiftpm/
 migrate_working_dir/
 /dev-config.json
+/production-config.json
 # Android diagnostic reports and heap dumps
 bugreport*.zip
 bugreport*.txt
