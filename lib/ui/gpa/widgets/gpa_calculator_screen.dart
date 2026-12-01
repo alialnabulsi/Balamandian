@@ -144,7 +144,10 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                                 ),
                               ),
                             const SizedBox(height: 24),
-                            if (result.error case final error?) ...[
+                            if (result.error case final error?
+                                when !error.startsWith(
+                                  'Complete every course',
+                                )) ...[
                               FormMessage(error),
                               const SizedBox(height: 16),
                             ],

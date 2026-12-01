@@ -35,6 +35,12 @@ class TaskEditorViewModel extends ChangeNotifier {
             RegExp(r'[\x00-\x09\x0b-\x1f\x7f-\x9f]').hasMatch(details)
       ? 'Use plain text and new lines; remove tabs or control characters.'
       : null;
+  void setStatus(TaskStatus value) {
+    if (status == value || saving) return;
+    status = value;
+    notifyListeners();
+  }
+
   Future<bool> save() async {
     if (saving || !current) return false;
     submitted = true;

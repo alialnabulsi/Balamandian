@@ -8,14 +8,11 @@ class TaskKanbanCard extends StatelessWidget {
     super.key,
     required this.task,
     this.onEdit,
-    this.onDelete,
-    this.onStatus,
     this.pending = false,
     this.lifted = false,
   });
   final PlannerTask task;
-  final VoidCallback? onEdit, onDelete;
-  final ValueChanged<TaskStatus>? onStatus;
+  final VoidCallback? onEdit;
   final bool pending, lifted;
   @override
   Widget build(BuildContext context) => Material(
@@ -32,6 +29,8 @@ class TaskKanbanCard extends StatelessWidget {
           children: [
             Text(
               task.title,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 decoration: task.status == TaskStatus.done
                     ? TextDecoration.lineThrough
@@ -42,38 +41,6 @@ class TaskKanbanCard extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: LinearProgressIndicator(semanticsLabel: 'Saving task'),
-              ),
-            if (!lifted && (onStatus != null || onEdit != null))
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: PopupMenuButton<String>(
-                  tooltip: 'Actions for ${task.title}',
-                  padding: EdgeInsets.zero,
-                  onSelected: (v) {
-                    if (v == 'edit') {
-                      onEdit?.call();
-                    } else if (v == 'delete') {
-                      onDelete?.call();
-                    } else {
-                      onStatus?.call(
-                        TaskStatus.values.firstWhere((s) => s.value == v),
-                      );
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    for (final s in TaskStatus.values)
-                      PopupMenuItem(value: s.value, child: Text(s.label)),
-                    const PopupMenuDivider(),
-                    if (onEdit != null)
-                      const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    if (onDelete != null)
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Delete'),
-                      ),
-                  ],
-                  icon: const Icon(Icons.more_horiz, size: 20),
-                ),
               ),
           ],
         ),

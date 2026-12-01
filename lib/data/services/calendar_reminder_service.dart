@@ -53,8 +53,9 @@ class AndroidCalendarReminders implements CalendarReminderService {
       callback == null
           ? null
           : (call) async {
-              if (call.method == 'notificationOpened')
+              if (call.method == 'notificationOpened') {
                 callback(Map<String, String>.from(call.arguments as Map));
+              }
             },
     );
   }

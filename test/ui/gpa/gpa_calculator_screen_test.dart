@@ -100,9 +100,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(GpaCalculatorScreen), findsOneWidget);
       expect(find.byType(AppShell), findsOneWidget);
-      await addCourse(tester);
+      expect(find.text('0.00'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        0,
+      );
+      await reveal(tester, find.text('Add course'));
+      await tester.tap(find.text('Add course'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Complete every course'), findsNothing);
+      await type(tester, 'Course', 'COMP 101');
+      await type(tester, 'Credits', '3');
+      await type(tester, 'Grade /100', '90');
       expect(find.text('3.90'), findsOneWidget);
       expect(find.text('out of 4.00'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        closeTo(.975, .001),
+      );
       expect(repo.reads, 0);
       await reveal(tester, find.text('Estimated semester GPA'));
       await captureTools(tester, 'gpa-results-phone', const Size(412, 915));
