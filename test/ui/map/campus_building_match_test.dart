@@ -22,7 +22,7 @@ Json footprint(List<List<double>> exterior, [List<List<double>>? hole]) => {
 
 Json section(String id, Json geometry) => {
   'type': 'Feature',
-  'properties': {'building_id': id},
+  'properties': <String, Object?>{'building_id': id},
   'geometry': geometry,
 };
 
@@ -67,5 +67,34 @@ void main() {
       }),
       isNull,
     );
+  });
+
+  test(
+    'A reviewed overlap still rejects a compound with a competing owner',
+    () {
+      final reviewed = section('reviewed', footprint(rectangle(1, 1, 3, 3)));
+      reviewed['properties']['standard_min_cover'] = .55;
+      final match = CampusBuildingMatch(
+        featureCollection([
+          reviewed,
+          section('neighbor', footprint(rectangle(4, 1, 5, 3))),
+        ]),
+      );
+      final roof = footprint(rectangle(1, 1, 4.2, 3));
+      expect(match.buildingFor(roof), 'reviewed');
+      expect(
+        match.buildingForParts([roof, footprint(rectangle(4, 1, 5, 3))]),
+        isNull,
+      );
+    },
+  );
+
+  test('Small native fragments are weighted by their size', () {
+    final large = footprint(rectangle(1, 1, 5, 5));
+    final small = footprint(rectangle(5, 1, 5.5, 1.5));
+    final match = CampusBuildingMatch(
+      featureCollection([section('large', large), section('small', small)]),
+    );
+    expect(match.buildingForParts([large, small]), 'large');
   });
 }

@@ -11,17 +11,19 @@ import numpy as np
 import rasterio
 from PIL import Image
 from pyproj import Transformer
-from shapely import make_valid, orient_polygons, set_precision, simplify, transform
+from shapely import coverage_is_valid, coverage_simplify, make_valid, orient_polygons, set_precision, simplify, transform
 from shapely.geometry import LineString, Point, Polygon, box, mapping, shape
 from shapely.ops import unary_union
 
 from geopackage import write_package
+from models import build_models
 from register_cad import mapped, preview_point
 
-REVISION = '2026-11-30-stage1-1'
+REVISION = '2026-12-01-stage1-5'
 SURVEY = 'UOB GIS Center Pix4D UNI 2025-01-21, UOB campus survey interpretation 2026-11-27'
 CAD = 'Balamand Mass Plan 2020, registered to Pix4D UNI 2025-01-21'
 HAND = 'Project-2026-11-17T03_44_31.412Z hand digitization, CAD and Pix4D comparison'
+IMAGERY = 'Balamand Mass Plan 2020 and Esri/Vantor World Imagery 2024-01-02'
 CONTACT = 'https://www.balamand.edu.lb/ContactUs/Pages/ContactUs.aspx'
 LIBRARY = 'https://balamand.edu.lb/Library/AboutUs/Pages/OpeningHours.aspx'
 ZAKHEM = 'https://www.balamand.edu.lb/CurrentStudents/StudentServices/Pages/EDI.aspx'
@@ -64,6 +66,68 @@ def projected(feature):
 def metrics(a, b):
     overlap = a.intersection(b).area
     return round(overlap / a.union(b).area, 3), round(overlap, 2)
+
+
+def topology(geometry):
+    parts = [geometry] if geometry.geom_type == 'Polygon' else geometry.geoms
+    return len(parts), sum(len(part.interiors) for part in parts)
+
+
+def regularize(geometry, radius, tolerance, joins):
+    # Opening removes narrow protrusions and closing fills shallow recesses.
+    # A curved envelope uses round joins while straight walls keep square corners.
+    rounded = geometry.buffer(-radius, join_style=joins).buffer(radius, join_style=joins)
+    rounded = rounded.buffer(radius, join_style=joins).buffer(-radius, join_style=joins)
+    for candidate in (rounded, geometry):
+        candidate = polygon(simplify(candidate, tolerance, preserve_topology=True), minimum=.5)
+        if (not candidate.is_empty and topology(candidate) == topology(geometry)
+                and candidate.intersection(geometry).area >= .94 * geometry.area
+                and .94 <= candidate.area / geometry.area <= 1.06
+                and candidate.boundary.hausdorff_distance(geometry.boundary) <= 2.8):
+            return candidate
+    return geometry
+
+
+def straight_wall_cleanup(footprint, sections, tolerance, other_roofs):
+    """Clean the reviewed angular roofs while retaining shared roof seams."""
+    original = [g for _, g in sections]
+    if len(original) == 1:
+        candidate = [simplify(original[0], tolerance, preserve_topology=True)]
+    else:
+        if not coverage_is_valid(original):
+            return footprint, sections
+        candidate = coverage_simplify(original, tolerance)
+        if not coverage_is_valid(candidate):
+            return footprint, sections
+    exterior = unary_union(candidate)
+    for a, b in [(footprint, exterior), *zip(original, candidate)]:
+        if (b.is_empty or not b.is_valid or topology(a) != topology(b)
+                or a.symmetric_difference(b).area > .015 * a.area
+                or a.boundary.hausdorff_distance(b.boundary) > .4):
+            return footprint, sections
+    if exterior.intersection(other_roofs).area >= .001:
+        return footprint, sections
+    return orient_polygons(exterior), [
+        (p, orient_polygons(g)) for (p, _), g in zip(sections, candidate)
+    ]
+
+
+def clean_building_walls(boxes, sections, tolerances):
+    roof_indices = defaultdict(list)
+    for index, (attributes, _) in enumerate(sections):
+        roof_indices[attributes['building_id']].append(index)
+    for index, (attributes, footprint) in enumerate(boxes):
+        identifier = attributes['building_id']
+        tolerance = tolerances.get(identifier)
+        if tolerance is None or attributes['render'] == 'preserve':
+            continue
+        indices = roof_indices[identifier]
+        other_roofs = unary_union([g for k, (_, g) in enumerate(boxes) if k != index])
+        footprint, roofs = straight_wall_cleanup(
+            footprint, [sections[k] for k in indices], tolerance, other_roofs)
+        boxes[index] = (attributes, footprint)
+        for section_index, roof in zip(indices, roofs):
+            sections[section_index] = roof
 
 
 def paths_from_cad(data, registration):
@@ -162,6 +226,26 @@ def classify(category_name):
     return 'Academic'
 
 
+def reviewed_masks(curation, published):
+    result = {}
+    for review in curation['reviewed_standard_masks']:
+        members = review['buildings']
+        group = unary_union([published[i] for i in members])
+        extent = group.buffer(review['padding_m'])
+        if 'extra_extent_utm36n' in review:
+            extent = extent.union(box(*review['extra_extent_utm36n']))
+        if 'extra_outline_utm36n' in review:
+            extent = extent.union(Polygon(review['extra_outline_utm36n']))
+        neighbors = unary_union([g for i, g in published.items() if i not in members])
+        extent = polygon(extent.difference(neighbors))
+        for i in members[:-1]:
+            local = polygon(extent.intersection(published[i].buffer(.35)))
+            result[i] = (review['reason'], local)
+            extent = polygon(extent.difference(local))
+        result[members[-1]] = (review['reason'], extent)
+    return result
+
+
 def building_layers(survey, curation, hand, vendor, dsm, dtm):
     source = {f['properties']['poly_id']: f for f in survey if f['properties']['layer'] == 'building'}
     raw = {i: projected(f) for i, f in source.items()}
@@ -171,12 +255,14 @@ def building_layers(survey, curation, hand, vendor, dsm, dtm):
     published = {}
     reconciliation = {}
     occupied = Polygon()
+    imagery_roofs = curation['imagery_roof_updates']
     # Measured geometry wins when tiny overlaps or adjoining facade traces touch.
     # Candidate 47 independently intersects the Humanities roof and is held in the master.
     priority = sorted((i for i in source if i != 47), key=lambda i: (
         {'measured': 0, 'high': 1, 'medium': 2, 'low': 3}[source[i]['properties']['confidence']], i))
     for i in priority:
-        g = candidates[i]
+        ring = imagery_roofs.get(str(i))
+        g = polygon(transform(Polygon(ring), CRS.transform, interleaved=False)) if ring else candidates[i]
         used = polygon(simplify(g, .23, preserve_topology=True).difference(occupied), minimum=1.5)
         if used.is_empty or used.area < g.area * .65:
             raise ValueError(f'Excessive topology change for building {i}')
@@ -184,6 +270,7 @@ def building_layers(survey, curation, hand, vendor, dsm, dtm):
                              'published_m2': round(used.area, 2), 'overlap_removed_m2': round(g.intersection(occupied).area, 2)}
         published[i] = used
         occupied = unary_union([occupied, used])
+    corrections = reviewed_masks(curation, published)
     boxes = []
     sections = []
     decisions = []
@@ -210,11 +297,33 @@ def building_layers(survey, curation, hand, vendor, dsm, dtm):
         source_text = SURVEY if coverage >= .15 else CAD + '; 2026 survey interpretation'
         status = 'image_checked' if coverage >= .55 else 'plan_derived'
         render, reason, mask = vendor_decision(i, g, vendor, occupied.difference(g), h, confidence)
+        if str(i) in imagery_roofs:
+            source_text, status = IMAGERY, 'visible_roof_2024'
+        native_overlap = curation['reviewed_native_overlap'].get(str(i))
+        if i in corrections:
+            reason, mask = corrections[i]
+            render = 'replace'
+        elif i in curation['roof_not_confirmed']:
+            render, reason, mask = 'preserve', 'Plan candidate has no corroborated roof', None
+        elif str(i) in imagery_roofs or native_overlap is not None:
+            render, reason, mask = 'preserve', 'Retained Standard roof checked against imagery', None
+        cleanup = curation['architectural_cleanup'].get(str(i))
+        footprint = g
+        if cleanup is not None and render in ('create', 'replace'):
+            candidate = regularize(g, *cleanup)
+            other_roofs = unary_union([roof for k, roof in published.items() if k != i]
+                                     + [roof for _, roof in boxes])
+            candidate = polygon(candidate.difference(other_roofs), minimum=.5)
+            if (topology(candidate) == topology(g) and candidate.intersection(g).area >= .94 * g.area
+                    and candidate.intersection(other_roofs).area < .001):
+                footprint = candidate
         base = properties(identifier, source_text, building_id=identifier, name=name, code=code, category=category,
                           height=h, base_height=0, render=render, height_status=confidence, verification=status,
+                          **({'standard_min_cover': native_overlap} if native_overlap is not None else {}),
+                          **({'geometry_detail': 'regularized_visual'} if not footprint.equals(g) else {}),
                           **({'ground_project_m': grade} if grade is not None else {}))
-        boxes.append((base, g))
-        add_roof_sections(sections, base, g, roofs[i], grade)
+        boxes.append((base, footprint))
+        add_roof_sections(sections, base, footprint, roofs[i], grade, cleanup)
         if mask is not None:
             masks.append((properties(identifier + '-clip', source_text, building_id=identifier, approved=True), mask))
         preview = properties(identifier + '-place', source_text, name=name, code=code, category=category,
@@ -228,17 +337,18 @@ def building_layers(survey, curation, hand, vendor, dsm, dtm):
             preview['description'] = 'Parking structure at the west side of campus.'
         if i == 16:
             preview['description'] = 'Computer and Electrical Engineering.'
-        destinations.append((preview, g.representative_point()))
+        location = g.representative_point()
+        destinations.append((preview, location if footprint.covers(location) else footprint.representative_point()))
         decisions.append(dict(number=i, id=identifier, name=name, decision=render, reason=reason,
                               height_m=h, height_status=confidence, source_height_m=rawp['height_above_ground_m'],
                               height_review=review, roof_sample_coverage=coverage, **reconciliation[i],
                               mapbox_matches=vendor.get('matches', {}).get(str(i), [])))
     decisions.append({'number': 47, 'id': 'uob-survey-b47', 'name': curation['names']['47'][0],
                       'decision': 'defer', 'reason': 'Large conflict with Humanities roof; do not create a duplicate'})
-    return boxes, sections, masks, destinations, decisions, source_candidates, overlap_report(candidates, hand)
+    return boxes, sections, masks, destinations, decisions, source_candidates, overlap_report(candidates, hand), list(published.values())
 
 
-def add_roof_sections(sections, base, footprint, roofs, grade):
+def add_roof_sections(sections, base, footprint, roofs, grade, cleanup):
     if grade is None:
         sections.append((base, footprint))
         return
@@ -247,6 +357,8 @@ def add_roof_sections(sections, base, footprint, roofs, grade):
     for raw, geometry in sorted(roofs, key=lambda item: -item[0]['top_survey_m']):
         if geometry.is_empty:
             continue
+        if cleanup is not None:
+            geometry = regularize(geometry, *cleanup)
         area = polygon(remaining.intersection(simplify(geometry, .25, preserve_topology=True)), minimum=35)
         height = round(raw['top_survey_m'] - grade, 1)
         if area.is_empty or area.area < footprint.area * .055 or not .55 * base['height'] < height < 1.7 * base['height']:
@@ -271,7 +383,7 @@ def tree_layers(features, coverage, buildings, dsm, dtm):
     grid = defaultdict(list)
     status = Counter()
     master, app = [], []
-    structure = unary_union([g for _, g in buildings]).buffer(.6)
+    structure = unary_union(buildings).buffer(.6)
     cell_size = .8
     for (raw, g, i), normalized in ordered:
         radius = raw['crown_radius_m']
@@ -296,22 +408,53 @@ def tree_layers(features, coverage, buildings, dsm, dtm):
         status[reason] += 1
         master.append((p, g))
         if reason == 'survey_canopy_candidate':
-            app.append((p, g))
+            height = round(float(normalized), 2)
+            rotation = round(i * 137.508 % 360, 1)
+            app.append(({**p, 'height_m': height,
+                         'model_scale': [radius, radius, min(height, 20)],
+                         'model_rotation': [0, 0, rotation]}, g))
     return master, app, dict(status)
 
 
-def ortho_features(curation, hand):
+def ortho_features(curation, hand, buildings):
     result, places = [], []
+    roofs = unary_union([g for _, g in buildings])
+    infield = [preview_point(p) for p in curation['athletics_track_infield']]
     for identifier, kind, name, pixels, geom in curation['orthomosaic_features']:
         coordinates = [preview_point(p) for p in pixels]
-        geometry = polygon(Polygon(coordinates)) if geom == 'polygon' else LineString(coordinates).simplify(.35)
         p = properties('uob-' + identifier, SURVEY, kind=kind, name=name, verification='visible_surface_2025')
+        if geom == 'line':
+            geometry = LineString(coordinates).simplify(.35)
+        else:
+            holes = [infield] if identifier == 'athletics-track' else []
+            if holes:
+                p['surface'] = 'running_track'
+            area = Polygon(coordinates, holes)
+            if identifier == 'green-field':
+                area = area.intersection(Polygon(infield))
+            geometry = polygon(area.difference(roofs)) if kind in ('greenspace', 'sports', 'stairs') else polygon(area)
         result.append((p, geometry))
         if kind in {'sports', 'parking'}:
             places.append((properties(p['id'] + '-place', SURVEY, name=name, code=p['id'].removeprefix('uob-').upper(),
                                       category={'sports': 'Sports', 'parking': 'Parking'}[kind], entrance_ids=[],
                                       verification=p['verification']), geometry.representative_point()))
     g = polygon(projected(next(f for f in hand['features'] if f['properties']['name'] == 'Main Gate')))
+    gate = curation['main_gate_model']
+    result.append((properties('uob-main-gate-shelter', SURVEY + '; UOB Sustainability 2023-2024 cover',
+                              kind='landmark', model='main_gate', name='Main Gate Shelter',
+                              model_rotation=[0, 0, gate['rotation_degrees']],
+                              verification='photo_corroborated_approximation'),
+                   Point(preview_point(gate['preview_point']))))
+    west = curation['west_gate']
+    west_location = Point(CRS.transform(*west['location']))
+    west_source = f"Esri/Vantor World Imagery 2024-01-02 and OpenStreetMap node {west['osm_node']}"
+    result.append((properties('uob-west-access-gate', west_source, kind='access_point',
+                              name='West Access Gate', verification='position_approximate'), west_location))
+    places.append((properties('uob-west-access-gate-place', west_source, name='West Access Gate',
+                              code='WEST-GATE', category='Gates', aliases=['West Gate'], entrance_ids=[],
+                              verification='position_approximate',
+                              description='Barrier visible in 2024 imagery. Access and operation are unverified.'),
+                   west_location))
     result.append((properties('uob-main-gate', HAND, kind='gate', name='Main Gate', verification='position_approximate'), g))
     places.append((properties('uob-main-gate-place', HAND, name='Main Gate', code='Plan 27', category='Gates',
                               aliases=['University Gate', 'Main Entrance'], entrance_ids=[], verification='position_approximate',
@@ -354,15 +497,18 @@ def execute(args):
             '3_dsm_ortho/1_dsm/UNI_dsm.tif', '3_dsm_ortho/extras/dtm/UNI_dtm.tif',
             'temp/dtm/dsm/UNI_dsm_downsampled.tif')]
         assert all(r.crs.to_epsg() == 32636 for r in (dsm, dtm, surface))
-        boxes, sections, masks, places, decisions, candidates, duplicate_matches = building_layers(features, curation, hand, vendor, dsm, dtm)
-        trees, mobile_trees, tree_status = tree_layers(features, coverage, boxes, surface, dtm)
-    site, facility_places = ortho_features(curation, hand)
+        boxes, sections, masks, places, decisions, candidates, duplicate_matches, tree_screen = building_layers(features, curation, hand, vendor, dsm, dtm)
+        trees, mobile_trees, tree_status = tree_layers(features, coverage, tree_screen, surface, dtm)
+    site, facility_places = ortho_features(curation, hand, boxes)
+    clean_building_walls(boxes, sections, curation['straight_wall_tolerances_m'])
     places.extend(facility_places)
     places.insert(0, (properties('uob-campus', CONTACT, name='University of Balamand', code='UOB', category='Campus',
                                aliases=['Balamand', 'Qalhat', 'Al Koura', 'Main campus'], entrance_ids=[],
                                verification='official_reference'), Point(CRS.transform(35.7836648, 34.3643747))))
     assert all(a.intersection(b).area < .001 for i, (_, a) in enumerate(boxes) for _, b in boxes[i+1:])
-    assert all(not any(a.intersection(b).length > 0.8 for _, b in boxes) for p, a in site if p['kind'] == 'road'), 'Road trace intersects a building'
+    for p, trace in site:
+        if p['kind'] in ('road', 'walkway'):
+            assert not any(trace.intersection(roof).length > .8 for _, roof in boxes), p['id']
     layers = {'buildings': boxes, 'building_sections': sections, 'replacement_areas': masks, 'destinations': places,
               'site_features': site, 'trees': trees, 'survey_building_candidates': candidates,
               'survey_coverage': [(properties('uob-pix4d-coverage', SURVEY, kind='survey_coverage'), coverage)]}
@@ -382,6 +528,7 @@ def execute(args):
                'rights': 'Attribution: University of Balamand GIS Center; Ali Ahmad Al Nabulsi and Mohammad Hani Abou Naasse. Confirm reuse rights before external distribution.'}
     args.output.mkdir(parents=True, exist_ok=True)
     args.assets.mkdir(parents=True, exist_ok=True)
+    build_models(args.assets)
     write_package(args.output / 'uob-campus-stage1.gpkg', layers, summary)
     (args.output / 'geographic-validation.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding='utf-8')
     (args.output / 'building-decisions.json').write_text(json.dumps(decisions, indent=2, ensure_ascii=False), encoding='utf-8')

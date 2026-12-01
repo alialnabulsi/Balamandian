@@ -1,53 +1,40 @@
 import '../../../domain/models/campus/campus_data.dart';
 import '../widgets/campus_map_tokens.dart';
+import 'campus_cartography.dart';
 
 abstract final class CampusSiteLayers {
   static List<Json> get layers => [
     _area('greenspace', CampusMapTokens.woodland, .3),
-    _area('sports', CampusMapTokens.sportsSurface, .28),
-    _area('parking', CampusMapTokens.pavedSurface, .36),
+    _area(
+      'sports',
+      [
+        'case',
+        _runningTrack,
+        CampusMapTokens.runningTrack,
+        CampusMapTokens.sportsSurface,
+      ],
+      ['case', _runningTrack, 1, .28],
+    ),
+    _area(
+      'parking',
+      CampusMapTokens.pavedSurface,
+      .36,
+      minimumZoom: CampusCartography.parkingZoom,
+    ),
     _area('gate', CampusMapTokens.gate, .65),
-    _line('road', CampusMapTokens.pavedSurface, 2),
-    _line('walkway', CampusMapTokens.walkway, 2.5),
-    {
-      'id': 'campus-tree-crowns',
-      'type': 'circle',
-      'source': 'campus-site',
-      'slot': 'bottom',
-      'minzoom': 17.8,
-      'filter': _kind('tree'),
-      'paint': {
-        'circle-color': CampusMapTokens.treeCrown,
-        'circle-opacity': .42,
-        'circle-pitch-alignment': 'map',
-        'circle-pitch-scale': 'map',
-        'circle-radius': [
-          'interpolate',
-          ['exponential', 2],
-          ['zoom'],
-          17.8,
-          [
-            'max',
-            1.0,
-            [
-              '*',
-              ['get', 'radius_m'],
-              3.5,
-            ],
-          ],
-          21,
-          [
-            'min',
-            48.0,
-            [
-              '*',
-              ['get', 'radius_m'],
-              32.0,
-            ],
-          ],
-        ],
-      },
-    },
+    _area(
+      'stairs',
+      CampusMapTokens.stoneSteps,
+      .86,
+      minimumZoom: CampusCartography.detailZoom,
+    ),
+    _line(
+      'road',
+      CampusMapTokens.pavedSurface,
+      CampusCartography.roadZoom,
+      2.5,
+    ),
+    _line('walkway', CampusMapTokens.walkway, CampusCartography.walkZoom, 1.6),
   ];
 
   static List<Object> _kind(String kind) => [
@@ -56,27 +43,54 @@ abstract final class CampusSiteLayers {
     kind,
   ];
 
-  static Json _area(String kind, String color, double opacity) => {
+  static const _runningTrack = [
+    '==',
+    ['get', 'surface'],
+    'running_track',
+  ];
+
+  static Json _area(
+    String kind,
+    Object color,
+    Object opacity, {
+    double? minimumZoom,
+  }) => {
     'id': 'campus-site-$kind',
     'type': 'fill',
     'source': 'campus-site',
     'slot': 'bottom',
+    'minzoom': minimumZoom ?? CampusCartography.minimumZoom,
     'filter': _kind(kind),
     'paint': {'fill-color': color, 'fill-opacity': opacity},
   };
 
-  static Json _line(String kind, String color, double width) => {
+  static Json _line(
+    String kind,
+    String color,
+    double minimumZoom,
+    double width,
+  ) => {
     'id': 'campus-site-$kind',
     'type': 'line',
     'source': 'campus-site',
     'slot': 'middle',
-    'minzoom': 16,
+    'minzoom': minimumZoom,
     'filter': _kind(kind),
     'layout': {'line-cap': 'round', 'line-join': 'round'},
     'paint': {
       'line-color': color,
-      'line-width': width,
-      'line-opacity': .75,
+      'line-width': CampusCartography.zoomRamp(
+        minimumZoom,
+        1,
+        CampusCartography.detailZoom,
+        width,
+      ),
+      'line-opacity': CampusCartography.zoomRamp(
+        minimumZoom,
+        .25,
+        minimumZoom + .5,
+        .75,
+      ),
       'line-emissive-strength': .7,
     },
   };

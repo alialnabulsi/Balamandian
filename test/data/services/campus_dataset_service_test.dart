@@ -22,7 +22,23 @@ void main() {
     final siteFeatures = data.siteFeatures['features'] as List;
     expect(
       siteFeatures.map((f) => f['properties']['kind']).toSet(),
-      containsAll(['tree', 'walkway', 'road', 'gate', 'sports', 'parking']),
+      containsAll([
+        'tree',
+        'walkway',
+        'road',
+        'gate',
+        'sports',
+        'parking',
+        'stairs',
+        'landmark',
+        'access_point',
+      ]),
+    );
+    final trees = siteFeatures.where((f) => f['properties']['kind'] == 'tree');
+    expect(trees, hasLength(1840));
+    expect(
+      trees.every((f) => (f['properties']['height_m'] as num) > 0),
+      isTrue,
     );
     expect(data.boundary['features'], isEmpty);
     expect(data.routingAvailable, isFalse);

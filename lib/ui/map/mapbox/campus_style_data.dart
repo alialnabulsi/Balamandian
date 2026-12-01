@@ -4,6 +4,7 @@ import '../../../domain/models/campus/campus_data.dart';
 import '../../../domain/models/campus/campus_route.dart';
 import '../../../domain/models/campus/navigation_fix.dart';
 import '../widgets/campus_map_tokens.dart';
+import 'campus_cartography.dart';
 
 /// Source construction is kept inspectable without a native renderer.
 abstract final class CampusStyleData {
@@ -38,13 +39,8 @@ abstract final class CampusStyleData {
     data.destinations.values.map(
       (d) => pointFeature(d.point, {
         'id': d.id,
-        'name': d.name,
-        'code': d.code,
-        'priority':
-            data.fixture ||
-                ['Campus', 'Gates', 'Library', 'Sports'].contains(d.category)
-            ? 0
-            : 1,
+        'label': CampusCartography.label(d),
+        'priority': data.fixture ? 0 : CampusCartography.priority(d),
       }),
     ),
   );
@@ -144,72 +140,8 @@ abstract final class CampusStyleData {
         'line-emissive-strength': 1,
       },
     },
-    {
-      'id': 'campus-destination-dots',
-      'type': 'symbol',
-      'source': 'campus-destinations',
-      'slot': 'top',
-      'filter': [
-        'step',
-        ['zoom'],
-        [
-          '==',
-          ['get', 'priority'],
-          0,
-        ],
-        17.5,
-        true,
-      ],
-      'layout': {
-        'symbol-sort-key': ['get', 'priority'],
-        'icon-image': 'campus-pin',
-        'icon-anchor': 'bottom',
-        'icon-allow-overlap': false,
-        'icon-pitch-alignment': 'viewport',
-        'icon-rotation-alignment': 'viewport',
-      },
-      'paint': {'icon-emissive-strength': 1},
-    },
-    {
-      'id': 'campus-destination-selected-pin',
-      'type': 'symbol',
-      'source': 'campus-destinations',
-      'slot': 'top',
-      'filter': [
-        '==',
-        ['get', 'id'],
-        '',
-      ],
-      'layout': {
-        'icon-image': 'campus-pin-selected',
-        'icon-anchor': 'bottom',
-        'icon-size': 1.15,
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-        'icon-pitch-alignment': 'viewport',
-        'icon-rotation-alignment': 'viewport',
-      },
-      'paint': {'icon-emissive-strength': 1},
-    },
-    {
-      'id': 'campus-destination-labels',
-      'type': 'symbol',
-      'source': 'campus-destinations',
-      'slot': 'top',
-      'minzoom': 17.25,
-      'layout': {
-        'text-field': ['get', 'name'],
-        'text-size': 12,
-        'text-anchor': 'top',
-        'text-offset': [0, 1.2],
-        'text-max-width': 12,
-      },
-      'paint': {
-        'text-color': CampusMapTokens.destination,
-        'text-halo-color': CampusMapTokens.casing,
-        'text-halo-width': 2,
-      },
-    },
+    _destinations(selected: false),
+    _destinations(selected: true),
     {
       'id': 'campus-route-endpoints',
       'type': 'circle',
@@ -278,6 +210,49 @@ abstract final class CampusStyleData {
       },
     },
   ];
+
+  static const destinationsLayer = 'campus-destination-dots';
+  static const selectedDestinationLayer = 'campus-destination-selected-pin';
+
+  static Json _destinations({required bool selected}) => {
+    'id': selected ? selectedDestinationLayer : destinationsLayer,
+    'type': 'symbol',
+    'source': 'campus-destinations',
+    'slot': 'top',
+    'filter': selected
+        ? CampusCartography.selectedFilter(null)
+        : CampusCartography.destinationFilter(null),
+    'layout': {
+      if (!selected) 'symbol-sort-key': ['get', 'priority'],
+      'icon-image': selected ? 'campus-pin-selected' : 'campus-pin',
+      'icon-anchor': 'bottom',
+      'icon-size': selected
+          ? .87
+          : CampusCartography.zoomRamp(
+              CampusCartography.minimumZoom,
+              .56,
+              CampusCartography.detailZoom,
+              .68,
+            ),
+      'icon-allow-overlap': selected,
+      'icon-pitch-alignment': 'viewport',
+      'icon-rotation-alignment': 'viewport',
+      'text-field': ['get', 'label'],
+      'text-size': selected ? 13 : 12,
+      'text-anchor': 'top',
+      'text-offset': [0, .35],
+      'text-max-width': 12,
+      'text-allow-overlap': selected,
+      'text-optional': !selected,
+    },
+    'paint': {
+      'icon-emissive-strength': 1,
+      'text-color': CampusMapTokens.destination,
+      'text-halo-color': CampusMapTokens.casing,
+      'text-halo-width': 1.5,
+      'text-emissive-strength': 1,
+    },
+  };
 
   static const buildingColor = [
     'case',

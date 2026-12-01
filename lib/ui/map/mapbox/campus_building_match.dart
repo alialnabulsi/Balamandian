@@ -11,35 +11,51 @@ class CampusBuildingMatch {
       final id = feature['properties']['building_id'] as String;
       final geometry = _polygons(feature['geometry'] as Json);
       _footprints.putIfAbsent(id, () => []).addAll(geometry);
+      final minimum = feature['properties']['standard_min_cover'];
+      if (minimum is num && minimum >= .45 && minimum <= 1) {
+        _minimums[id] = minimum.toDouble();
+      }
     }
   }
 
   final Map<String, List<_Polygon>> _footprints = {};
+  final Map<String, double> _minimums = {};
 
-  String? buildingFor(Map<String?, Object?> geometry) {
-    final counts = <String, int>{};
-    var total = 0;
-    for (final part in _polygons(geometry)) {
+  String? buildingFor(Map<String?, Object?> geometry) =>
+      buildingForParts([geometry]);
+
+  String? buildingForParts(Iterable<Map<String?, Object?>> geometries) {
+    final areas = <String, double>{};
+    var total = 0.0;
+    for (final part in geometries.expand(_polygons)) {
       final candidates = {
         for (final entry in _footprints.entries)
           if (entry.value.any((p) => p.overlapsBounds(part)))
             entry.key: entry.value,
       };
+      final sampleArea = (part.east - part.west) * (part.north - part.south);
       for (final point in part.interiorSamples()) {
-        total++;
+        total += sampleArea;
         for (final entry in candidates.entries) {
           if (entry.value.any((p) => p.contains(point))) {
-            counts.update(entry.key, (count) => count + 1, ifAbsent: () => 1);
+            areas.update(
+              entry.key,
+              (area) => area + sampleArea,
+              ifAbsent: () => sampleArea,
+            );
           }
         }
       }
     }
-    if (total == 0 || counts.isEmpty) return null;
-    final ranked = counts.entries.toList()
+    if (total == 0 || areas.isEmpty) return null;
+    final ranked = areas.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final best = ranked.first;
     final next = ranked.length > 1 ? ranked[1].value : 0;
-    return best.value / total >= .72 && next / total <= .14 ? best.key : null;
+    final minimum = _minimums[best.key] ?? .72;
+    return best.value / total >= minimum && next / total <= .14
+        ? best.key
+        : null;
   }
 
   static Iterable<_Polygon> _polygons(Map<String?, Object?> geometry) sync* {

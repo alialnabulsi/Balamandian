@@ -6,14 +6,6 @@ import 'campus_building_match.dart';
 class CampusBuildingSelection {
   CampusBuildingSelection(this._map);
 
-  // Standard groups these three catalog footprints into one selectable roof.
-  // A tile fragment can match one footprint while its state colors the group.
-  static const _sharedNativeRoof = {
-    'uob-survey-b08', // Faculty of Technology
-    'uob-survey-b09', // Issam Fares Library Learning Center
-    'uob-survey-b46', // Campus Building northwest of Engineering
-  };
-
   final mb.MapboxMap _map;
   final _standard = mb.StandardBuildings();
   final _rendered = <String, Set<String>>{};
@@ -42,11 +34,32 @@ class CampusBuildingSelection {
     }
   }
 
-  String? nativeBuilding(mb.FeaturesetFeature feature) {
-    final id = _match?.buildingFor(feature.geometry);
-    return _rendered.containsKey(id) || _sharedNativeRoof.contains(id)
-        ? null
-        : id;
+  Future<String?> nativeBuilding(mb.FeaturesetFeature feature) async {
+    final id = feature.id;
+    final revision = _styleRevision;
+    if (id == null || _match == null) return null;
+    final visible = await _nativeParts();
+    if (revision != _styleRevision) return null;
+    return _owner(visible[id] ?? [feature]);
+  }
+
+  String? _owner(List<mb.FeaturesetFeature> parts) {
+    final building = _match?.buildingForParts(parts.map((f) => f.geometry));
+    return _rendered.containsKey(building) ? null : building;
+  }
+
+  Future<Map<mb.FeaturesetFeatureId, List<mb.FeaturesetFeature>>>
+  _nativeParts() async {
+    final result = <mb.FeaturesetFeatureId, List<mb.FeaturesetFeature>>{};
+    final visible = await _map.queryRenderedFeaturesForFeatureset(
+      featureset: _standard,
+    );
+    for (final feature in visible) {
+      if (feature.id case final id?) {
+        result.putIfAbsent(id, () => []).add(feature);
+      }
+    }
+    return result;
   }
 
   void cameraChanged() {
@@ -93,22 +106,22 @@ class CampusBuildingSelection {
       return;
     }
     _needsQuery = false;
-    final visible = await _map.queryRenderedFeaturesForFeatureset(
-      featureset: _standard,
-    );
-    for (final feature in visible) {
+    final visible = await _nativeParts();
+    for (final entry in visible.entries) {
       if (revision != _styleRevision) return;
-      final id = feature.id;
-      if (id == null ||
-          _native.containsKey(id) ||
-          nativeBuilding(feature) != _selected) {
-        continue;
-      }
+      final selected = _owner(entry.value) == _selected;
+      if (_native.containsKey(entry.key) == selected) continue;
+      final feature = entry.value.first;
       await _map.setFeatureStateForFeaturesetFeature(
         feature,
-        mb.StandardBuildingsState(select: true),
+        mb.StandardBuildingsState(select: selected),
       );
-      if (revision == _styleRevision) _native[id] = feature;
+      if (revision != _styleRevision) return;
+      if (selected) {
+        _native[entry.key] = feature;
+      } else {
+        _native.remove(entry.key);
+      }
     }
   }
 

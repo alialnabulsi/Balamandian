@@ -180,7 +180,14 @@ void main() {
       expect(find.byType(CampusCategoryFilters), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Main Campus Library');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Issam Fares Library Learning Center'));
+      final library = find.text('Issam Fares Library Learning Center');
+      expect(library, findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Academic'));
+      await tester.pumpAndSettle();
+      expect(library, findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All places'));
+      await tester.pumpAndSettle();
+      await tester.tap(library);
       await tester.pumpAndSettle();
       expect(model.selected?.buildingId, 'uob-survey-b09');
       expect(find.text('Directions'), findsNothing);

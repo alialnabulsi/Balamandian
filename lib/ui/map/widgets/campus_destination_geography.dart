@@ -11,6 +11,7 @@ class CampusDestinationGeography extends StatelessWidget {
   Widget build(BuildContext context) {
     final source = switch (destination.verification) {
       'image_checked' || 'visible_surface_2025' => '2025 aerial imagery',
+      'visible_roof_2024' => '2024 aerial imagery',
       'plan_derived' => '2020 campus plan',
       'position_approximate' => 'Approximate location',
       _ => null,

@@ -5,6 +5,8 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 
 import '../../../domain/models/campus/geo_point.dart';
 import '../view_models/campus_map_view_model.dart';
+import 'campus_cartography.dart';
+import 'campus_style_data.dart';
 import 'mapbox_campus_adapter.dart';
 
 class MapboxCampusSurface extends StatefulWidget {
@@ -36,8 +38,8 @@ class _MapboxCampusSurfaceState extends State<MapboxCampusSurface> {
         widget.model.data!.center.latitude,
       ),
     ),
-    zoom: 15.6,
-    pitch: 45,
+    zoom: CampusCartography.overviewZoom,
+    pitch: CampusCartography.overviewPitch,
   );
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
   @override
@@ -113,9 +115,8 @@ class _MapboxCampusSurfaceState extends State<MapboxCampusSurface> {
     final map = adapter.map;
     // Custom layers must exist before their interactions are registered.
     for (final id in [
-      'campus-destination-dots',
-      'campus-destination-labels',
-      'campus-destination-selected-pin',
+      CampusStyleData.destinationsLayer,
+      CampusStyleData.selectedDestinationLayer,
       'campus-buildings',
     ]) {
       if (_selectionInstalled) map.removeInteraction('$id-tap');
@@ -144,8 +145,12 @@ class _MapboxCampusSurfaceState extends State<MapboxCampusSurface> {
     if (_selectionInstalled) map.removeInteraction(native);
     map.addInteraction(
       mb.TapInteraction(mb.StandardBuildings(), (feature, _) {
-        final id = adapter.nativeBuilding(feature);
-        if (id != null) unawaited(widget.model.selectBuilding(id));
+        unawaited(
+          _safe(() async {
+            final id = await adapter.nativeBuilding(feature);
+            if (mounted && id != null) await widget.model.selectBuilding(id);
+          }),
+        );
       }, stopPropagation: false),
       interactionID: native,
     );
@@ -180,7 +185,14 @@ class _MapboxCampusSurfaceState extends State<MapboxCampusSurface> {
             }
           },
           onCameraChangeListener: (event) {
-            _adapter?.selectionCameraChanged();
+            if (_adapter case final adapter?) {
+              adapter.selectionCameraChanged();
+              unawaited(
+                _safe(
+                  () => adapter.environmentCameraChanged(event.cameraState),
+                ),
+              );
+            }
             widget.model.cameraChanged(event.cameraState.bearing);
           },
           onMapLoadErrorListener: (_) => widget.model.mapFailed(),

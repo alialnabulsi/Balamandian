@@ -17,9 +17,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized()
-          .shouldPropagateDevicePointerEvents =
-      true;
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
+    ..shouldPropagateDevicePointerEvents = true;
   testWidgets('Production Standard and owned building selection', (
     tester,
   ) async {
@@ -91,6 +90,8 @@ void main() {
     );
     final map = adapter!.map;
     const library = 'uob-survey-b09';
+    const technology = 'uob-survey-b08';
+    const northwest = 'uob-survey-b46';
     const zakhem = 'uob-survey-b18';
     const tower = 'uob-survey-b42';
     const gym = 'uob-survey-b06';
@@ -153,19 +154,191 @@ void main() {
       return (jsonDecode(state) as Map)['selected'] == true;
     }
 
+    const baselineProbe = bool.fromEnvironment('CAMPUS_BASELINE_PROBE');
+    if (baselineProbe || const bool.fromEnvironment('CAMPUS_CATALOG_PROBE')) {
+      final data = model.data!;
+      final sections = (data.buildings['features'] as List)
+          .map(
+            (feature) =>
+                Map<String, dynamic>.from(feature['properties'] as Map),
+          )
+          .toList();
+      final scan = <String, Object?>{};
+      final shapes = <String, Object?>{};
+      for (final id
+          in sections.map((p) => p['building_id'] as String).toSet()) {
+        await camera(id, zoom: 17.8);
+        await adapter!.highlight(id);
+        await frames(300);
+        await adapter!.refreshBuildingSelection();
+        final nativeParts = <String>[];
+        final selectedParts = <String>[];
+        for (final feature in await map.queryRenderedFeaturesForFeatureset(
+          featureset: mb.StandardBuildings(),
+        )) {
+          if (feature.id case final featureId?) {
+            final key = '${featureId.namespace}/${featureId.id}';
+            final owner = match.buildingFor(feature.geometry);
+            if (baselineProbe) {
+              shapes['$key/${jsonEncode(feature.geometry).hashCode}'] = {
+                'id': key,
+                'group': feature.properties['group'],
+                'geometry': feature.geometry,
+                'owner': owner,
+              };
+            }
+            if (owner == id) nativeParts.add(key);
+            if ((await map.getFeatureStateForFeaturesetFeature(
+                  feature,
+                ))['select'] ==
+                true) {
+              selectedParts.add(key);
+            }
+          }
+        }
+        final owned = sections.where(
+          (p) =>
+              p['building_id'] == id &&
+              ['create', 'replace'].contains(p['render']),
+        );
+        scan[id] = {
+          'native_candidates': nativeParts.toSet().toList(),
+          'native_selected': selectedParts.toSet().toList(),
+          'owned_selected': [
+            for (final part in owned)
+              if (await customSelected(part['id'] as String)) part['id'],
+          ],
+        };
+      }
+      await adapter!.highlight(null);
+      binding.reportData = {
+        'selection': scan,
+        if (baselineProbe) 'native_fragments': shapes.values.toList(),
+      };
+    }
+    if (baselineProbe) {
+      await model.selectBuilding(library);
+      await frames(900);
+      await camera(library);
+      await capture('before-library-2d');
+      await camera(library, pitch: 52, bearing: 37);
+      await capture('before-library-3d');
+      await tester.tap(find.byTooltip('Close map panel'));
+      await frames(700);
+      await camera(zakhem, zoom: 16.9);
+      await capture('before-site-2d');
+      await camera(zakhem, zoom: 16.9, pitch: 50, bearing: 20);
+      await capture('before-site-3d');
+      await tester.pumpWidget(const SizedBox.shrink());
+      return;
+    }
+
+    final ownedIds = <String, List<String>>{};
+    for (final f in model.data!.buildings['features'] as List) {
+      final p = f['properties'] as Map;
+      if (['create', 'replace'].contains(p['render'])) {
+        ownedIds
+            .putIfAbsent(p['building_id'] as String, () => [])
+            .add(p['id'] as String);
+      }
+    }
+    Future<bool> ownedSelectionMatches(String building, bool selected) async {
+      for (final id in ownedIds[building]!) {
+        if (await customSelected(id) != selected) return false;
+      }
+      return true;
+    }
+
+    Future<bool> oldLibraryRoofVisible() async =>
+        (await map.queryRenderedFeaturesForFeatureset(
+          featureset: mb.StandardBuildings(),
+        )).any((feature) => feature.id?.id == '1409970864');
+
     expect(await map.styleLayerExists('campus-selected'), isFalse);
     expect(await map.styleLayerExists('campus-footprint-selection'), isFalse);
     await camera(library);
+    await map.setStyleLayerProperty('campus-clip', 'visibility', 'none');
+    await until(
+      oldLibraryRoofVisible,
+      'The old Standard compound must be visible in the control.',
+    );
+    await map.setStyleLayerProperty('campus-clip', 'visibility', 'visible');
+    await until(
+      () async => !await oldLibraryRoofVisible(),
+      'The scoped masks must remove the old compound.',
+    );
     await tester.tap(find.byTooltip('Search campus'));
     await frames();
     await tester.enterText(find.byType(TextField), 'Main Campus Library');
     await frames();
     await tester.tap(find.text('Issam Fares Library Learning Center'));
-    await frames(900);
     expect(model.selected?.buildingId, library);
-    expect(await nativeSelected(library), isFalse);
-    await capture('01-library-pin-2d');
+    await until(
+      () => ownedSelectionMatches(library, true),
+      'Search must select all Library sections.',
+    );
+    expect(await ownedSelectionMatches(technology, false), isTrue);
+    expect(await ownedSelectionMatches(northwest, false), isTrue);
+    await camera(library);
+    await capture('after-library-2d');
+    await camera(library, pitch: 52, bearing: 37);
+    await capture('after-library-3d');
+    dark.value = true;
+    await frames(900);
+    expect(await ownedSelectionMatches(library, true), isTrue);
+    await capture('after-library-night');
+    dark.value = false;
     await tester.tap(find.byTooltip('Close map panel'));
+    await until(
+      () => ownedSelectionMatches(library, false),
+      'Deselect must clear the Library.',
+    );
+
+    for (final (id, neighbor, captureName) in [
+      (technology, northwest, 'after-technology-tap'),
+      (northwest, technology, 'after-northwest-tap'),
+    ]) {
+      await camera(id, zoom: 17.2);
+      await tapBuilding(id);
+      await until(
+        () async =>
+            model.selected?.buildingId == id &&
+            await ownedSelectionMatches(id, true),
+        'The roof tap must select $id.',
+      );
+      expect(await ownedSelectionMatches(library, false), isTrue);
+      expect(await ownedSelectionMatches(neighbor, false), isTrue);
+      await camera(id, pitch: 42, bearing: 29);
+      await capture(captureName);
+      await tester.tap(find.byTooltip('Close map panel'));
+      await frames(900);
+    }
+
+    await camera(zakhem, zoom: 16.9);
+    await capture('after-site-2d');
+    await camera(zakhem, zoom: 16.9, pitch: 50, bearing: 20);
+    await capture('after-site-3d');
+    await camera('uob-athletics-track', zoom: 16.9);
+    await capture('after-athletics-track');
+    await map.setStyleLayerProperty('campus-site-sports', 'visibility', 'none');
+    await capture('control-native-sports');
+    await map.setStyleLayerProperty(
+      'campus-site-sports',
+      'visibility',
+      'visible',
+    );
+
+    const tourism = 'uob-survey-b28';
+    await model.selectBuilding(tourism);
+    await frames(900);
+    await camera(tourism, pitch: 46, bearing: 23);
+    await until(
+      () => ownedSelectionMatches(tourism, true),
+      'The Tourism roof must select independently of its forecourt.',
+    );
+    await capture('after-tourism-3d');
+    await tester.tap(find.byTooltip('Close map panel'));
+    await frames(900);
 
     await camera(zakhem);
     await until(

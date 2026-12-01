@@ -263,6 +263,9 @@ class CampusDatasetService {
           _fail('Invalid tree geometry or crown radius.');
         }
         GeoPoint.parse(geometry['coordinates']);
+      case 'landmark' || 'access_point':
+        if (geometry['type'] != 'Point') _fail('Invalid landmark geometry.');
+        GeoPoint.parse(geometry['coordinates']);
       case 'walkway' || 'road':
         final points = geometry['coordinates'];
         if (geometry['type'] != 'LineString' ||
@@ -273,7 +276,7 @@ class CampusDatasetService {
         if (lineLength(points.map(GeoPoint.parse).toList()) <= .1) {
           _fail('Degenerate site line.');
         }
-      case 'sports' || 'greenspace' || 'gate' || 'parking':
+      case 'sports' || 'greenspace' || 'gate' || 'parking' || 'stairs':
         _polygon(geometry);
       default:
         _fail('Unknown campus site feature kind.');
