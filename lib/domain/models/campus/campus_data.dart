@@ -33,9 +33,18 @@ class CampusEntrance {
     required this.nodeId,
     required this.point,
     this.buildingId,
+    this.type = 'door',
+    this.evidence = RouteEvidence.fieldConfirmed,
+    this.accessibility = PathAccessibility.unknown,
+    this.restricted = false,
+    this.source,
   });
   final String id, name, destinationId, nodeId;
-  final String? buildingId;
+  final String? buildingId, source;
+  final String type;
+  final RouteEvidence evidence;
+  final PathAccessibility accessibility;
+  final bool restricted;
   final GeoPoint point;
 }
 
@@ -54,6 +63,8 @@ class PedestrianNode {
 
 enum PathAccessibility { verified, inaccessible, unknown }
 
+enum RouteEvidence { fieldConfirmed, sourceSupported, uncertain }
+
 class PedestrianEdge {
   PedestrianEdge({
     required this.id,
@@ -65,6 +76,12 @@ class PedestrianEdge {
     required this.accessibility,
     this.restricted = false,
     this.slope,
+    this.evidence = RouteEvidence.fieldConfirmed,
+    this.level = 0,
+    this.source,
+    this.surface,
+    this.snapRadius,
+    this.walkableAreaId,
   }) : points = List.unmodifiable(points),
        distance = lineLength(points);
   final String id, from, to, type;
@@ -72,7 +89,10 @@ class PedestrianEdge {
   final double distance;
   final bool bidirectional, restricted;
   final PathAccessibility accessibility;
-  final double? slope;
+  final double? slope, snapRadius;
+  final RouteEvidence evidence;
+  final int level;
+  final String? source, surface, walkableAreaId;
 }
 
 class CampusData {
@@ -102,7 +122,21 @@ class CampusData {
   final Map<String, PedestrianNode> nodes;
   final Map<String, PedestrianEdge> edges;
   final Json buildings, replacementAreas, boundary, siteFeatures;
-  bool get routingAvailable => edges.isNotEmpty && entrances.isNotEmpty;
+  bool get routingAvailable =>
+      edges.values.any(
+        (e) => !e.restricted && e.evidence != RouteEvidence.uncertain,
+      ) &&
+      entrances.values.any(
+        (e) => !e.restricted && e.evidence != RouteEvidence.uncertain,
+      );
+  bool get liveRoutingAvailable =>
+      !fixture &&
+      edges.values.any(
+        (e) => !e.restricted && e.evidence == RouteEvidence.fieldConfirmed,
+      ) &&
+      entrances.values.any(
+        (e) => !e.restricted && e.evidence == RouteEvidence.fieldConfirmed,
+      );
 }
 
 Json featureCollection(Iterable<Json> features) => {

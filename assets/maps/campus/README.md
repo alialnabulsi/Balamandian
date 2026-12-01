@@ -2,9 +2,11 @@
 
 Production geography belongs here. `../fixtures/` is synthetic London test data;
 it must never be copied into this directory as real university geography.
-The loader selects fixtures only in debug builds with `CAMPUS_MAP_FIXTURES=true`.
+The app selects fixtures only in non-release builds with both
+`MAP_DEMO_MODE=true` and `CAMPUS_MAP_FIXTURES=true`.
 
-Current revision `2026-12-01-stage1-5`. All GeoJSON uses RFC 7946 WGS 84
+Current routing revision `2026-12-01-stage2-1`, with the Stage 1.5 geographic layers.
+All GeoJSON uses RFC 7946 WGS 84
 longitude and latitude. Heights are relative visual estimates in metres.
 `building_id` groups roof sections. Stable IDs and per-feature provenance are
 part of the export.
@@ -14,12 +16,13 @@ part of the export.
 Stage 1 reconciles the 2020 CAD plan, 2025 Pix4D data, and two locally supplied
 vector exports. The catalog covers the 49 included building footprints and
 additional named places. The `uob-campus` reference comes from the university
-contact page. Its camera envelope remains provisional. The operational boundary,
-verified door thresholds, entrances and pedestrian graph remain outside the
-published source revision. `site_features.geojson` carries physical surface
-traces and has no routing semantics. Steps, model anchors and approximate access points
-are display features. See the [Stage 1.5 report](../../../Docs/campus-stage-1-5.md)
-and [reproduction workflow](../../../tool/campus_stage1/README.md).
+contact page. Its camera envelope remains provisional. Stage 2 adds a
+source-supported pedestrian graph for preview and simulation, with mapped
+outdoor approaches and a campus-side gate point. Verified door thresholds,
+current access and the operational boundary require fieldwork.
+`site_features.geojson` carries physical surface traces for display.
+[Stage 2.1 report](../../../Docs/campus-stage-2-1.md) ·
+[Reproduction workflow](../../../tool/campus_stage1/README.md)
 
 ## Files and fields
 
@@ -36,14 +39,27 @@ and approver; `revision` identifies the data revision, not a runtime timestamp.
 | `buildings.geojson` | Polygon/MultiPolygon | `id` (section), `building_id` (shared building), `name`, `code`, `category`, `height`, `base_height`, `source`, `revision` | `levels` (positive integer), `render`, `verification`, `height_status` |
 | `replacement_areas.geojson` | Polygon/MultiPolygon | `id`, `building_id`, `approved` (boolean), `source`, `revision` | review notes |
 | `destinations.geojson` | Point | `id`, `name`, `code`, `category`, `source`, `revision` | `aliases` (strings), `building_id`, `entrance_ids` (strings), `image` (approved bundled asset path), `description`, `height_m`, `verification` |
-| `entrances.geojson` | Point | `id`, `name`, `destination_id`, `node_id` | `building_id`, provenance |
+| `entrances.geojson` | Point | `id`, `name`, `destination_id`, `node_id` | `building_id`, `type`, `verification`, `accessibility`, `restricted`, provenance |
 | `pedestrian_nodes.geojson` | Point | `id`, `type`, `source`, `revision` | `destination_id`, `building_id` |
-| `pedestrian_edges.geojson` | LineString | `id`, `from`, `to`, `distance_m`, `type`, `bidirectional` (boolean), `accessibility` | `restricted` (boolean, default false), `slope` (signed rise/run), provenance |
+| `pedestrian_edges.geojson` | LineString | `id`, `from`, `to`, `distance_m`, `type`, `bidirectional` (boolean), `accessibility` | `restricted`, `verification`, `source`, `revision`, `slope` (signed rise/run), `surface`, `level`, `snap_radius_m`, `walkable_area_id` |
 
 Entrances must be listed by their destination, and reference an existing graph
 node at the same location (within 5 cm). `destination_id` on a node, if supplied,
 must resolve. Destinations and entrances may reference buildings rendered only
 by Mapbox: custom geometry is **not** a prerequisite for search or navigation.
+
+Production routing evidence is `field_confirmed`, `source_supported` or
+`uncertain`. Field-confirmed, unrestricted edges and destinations qualify for
+live routing. Source-supported records qualify for preview and simulation.
+Uncertain records stay in the projected QA layers. Production records with
+missing evidence are treated as uncertain. Routable production edges and
+arrivals require source and revision. `type: approach` identifies an outdoor arrival
+point. `type: gate` identifies a gate approach. Use `type: door` for a sourced
+threshold. `snap_radius_m` defines the reviewed lateral matching radius around
+the edge. GPS matching on older production edges defaults to zero lateral
+tolerance. Use a level identifier to distinguish overlapping surfaces.
+`walkable_area_id` groups reviewed visibility links traversing the same open
+polygon so overlapping links within that polygon can share GPS matching.
 
 Edge coordinates run from the `from` node to the `to` node; endpoint discrepancy
 must be at most 5 cm. `bidirectional=false` permits travel only in that direction.

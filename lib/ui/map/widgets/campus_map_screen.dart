@@ -27,8 +27,10 @@ class _CampusMapScreenState extends State<CampusMapScreen> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onStateChange: (state) =>
-          widget.model.foreground(state == AppLifecycleState.resumed),
+      onStateChange: (state) => widget.model.foreground(
+        state == AppLifecycleState.resumed ||
+            state == AppLifecycleState.inactive,
+      ),
     );
     unawaited(widget.model.load());
   }

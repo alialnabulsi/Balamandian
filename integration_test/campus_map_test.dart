@@ -188,20 +188,22 @@ void main() {
     await tester.runAsync(model.calculate);
     expect(model.plannedRoute, isNotNull);
     await capture('native-route');
-    await model.beginNavigation(simulate: true);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(seconds: 4)),
-    );
-    await tester.pump();
-    expect(model.progress!.traveled, greaterThan(0));
-    await capture('native-simulation');
-    model.pauseSimulation();
-    expect(model.simulationPaused, isTrue);
-    debugPrint('CAMPUS_CAPTURE_READY');
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(seconds: 8)),
-    );
-    model.endNavigation();
+    if (CampusMapViewModel.demoBuild) {
+      await model.beginNavigation(simulate: true);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 4)),
+      );
+      await tester.pump();
+      expect(model.progress!.traveled, greaterThan(0));
+      await capture('native-simulation');
+      model.pauseSimulation();
+      expect(model.simulationPaused, isTrue);
+      debugPrint('CAMPUS_CAPTURE_READY');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 8)),
+      );
+      model.endNavigation();
+    }
     expect(model.navigationFocus.value, isFalse);
     // Reload the same native map with sourced production data to verify Qalhat.
     final real = await AssetCampusRepository(read: rootBundle.loadString)

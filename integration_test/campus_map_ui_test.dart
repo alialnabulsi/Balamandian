@@ -114,8 +114,13 @@ void main() {
       expect(model.query, isEmpty);
       await tester.tap(find.text('University of Balamand'));
       await capture('07-destination-unavailable');
-      expect(find.text('Directions'), findsNothing);
-      expect(find.text('Walking directions coming soon'), findsOneWidget);
+      await tester.tap(find.text('Directions'));
+      await settle();
+      expect(find.text('From'), findsOneWidget);
+      expect(find.text('To'), findsOneWidget);
+      expect(find.textContaining('no mapped walking approach'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close directions'));
+      await settle();
       await tester.tap(find.byTooltip('Close map panel'));
       await settle();
       expect(find.byType(CampusPanel), findsNothing);
@@ -203,29 +208,20 @@ void main() {
       await tester.runAsync(fixture.calculate);
       await settle();
       await capture('13-fixture-route-preview');
-      await tester.tap(find.byTooltip('Expand map panel'));
-      await settle();
-      final draggable = tester.widget<DraggableScrollableSheet>(
-        find.byType(DraggableScrollableSheet),
-      );
-      expect(draggable.controller!.size, closeTo(draggable.maxChildSize, .01));
-      await capture('15-fixture-planner-expanded');
-      await tester.dragFrom(
-        tester.getTopLeft(find.byType(CampusPanelHeader)) +
-            const Offset(40, 32),
-        const Offset(0, -450),
-      );
-      await settle();
-      await tester.ensureVisible(find.text('Simulate this route'));
-      await tester.tap(find.text('Simulate this route'));
-      await settle();
-      fixture.pauseSimulation();
-      await capture('14-fixture-simulation');
-      expect(fixture.simulated, isTrue);
-      expect(fixture.navigating, isTrue);
-      expect(find.byType(AppBottomBar), findsNothing);
-      fixture.endNavigation();
-      await settle();
+      final play = find.byTooltip('Simulate walk (demo mode)');
+      if (CampusMapViewModel.demoBuild) {
+        await tester.tap(play);
+        await settle();
+        fixture.pauseSimulation();
+        await capture('14-fixture-simulation');
+        expect(fixture.simulated, isTrue);
+        expect(fixture.navigating, isTrue);
+        expect(find.byType(AppBottomBar), findsNothing);
+        fixture.endNavigation();
+        await settle();
+      } else {
+        expect(play, findsNothing);
+      }
       fixture.closePlanning();
       await settle();
       expect(fixture.mode, CampusMapMode.selected);

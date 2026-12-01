@@ -231,12 +231,15 @@ class MapboxCampusAdapter implements CampusMapAdapter {
   }
 
   @override
-  Future<void> route(CampusRoute? route) async {
+  Future<void> route(
+    CampusRoute? route, {
+    List<CampusRoute> alternatives = const [],
+  }) async {
     if (!_installed) return;
     await map.setStyleSourceProperty(
       'campus-route',
       'data',
-      jsonEncode(CampusStyleData.route(route)),
+      jsonEncode(CampusStyleData.route(route, alternatives: alternatives)),
     );
     await map.setStyleSourceProperty(
       'campus-endpoints',
@@ -323,13 +326,20 @@ class MapboxCampusAdapter implements CampusMapAdapter {
     milliseconds: navigation ? 450 : 650,
   );
   @override
-  Future<void> fit(CampusRoute route) async {
+  Future<void> fit(
+    CampusRoute route, {
+    List<CampusRoute> alternatives = const [],
+  }) async {
     if (route.points.length < 2) {
       await focus(route.end);
       return;
     }
     final camera = await map.cameraForCoordinatesPadding(
-      route.points.map(point).toList(),
+      [
+        ...route.points.map(point),
+        for (final alternative in alternatives)
+          ...alternative.points.map(point),
+      ],
       mb.CameraOptions(
         bearing: (await map.getCameraState()).bearing,
         pitch: (await map.getCameraState()).pitch,

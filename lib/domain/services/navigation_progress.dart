@@ -28,6 +28,7 @@ class NavigationProgress {
           'stairs' => 'Take the stairs',
           'ramp' => 'Follow the ramp',
           'gate' => 'Pass through the gate',
+          'crossing' => 'Use the mapped crossing',
           _ => null,
         };
         if (instruction != null) return WalkingManeuver(traveled, instruction);
@@ -36,7 +37,8 @@ class NavigationProgress {
     }
     return maneuvers.firstWhere(
       (m) => m.at > 0 && m.at >= traveled - 3,
-      orElse: () => WalkingManeuver(route.distance, 'Arrive at the entrance'),
+      orElse: () =>
+          WalkingManeuver(route.distance, 'Arrive at ${route.arrivalLabel}'),
     );
   }
 
@@ -128,7 +130,9 @@ class NavigationProgress {
       }
       walked += arc.distance;
     }
-    result.add(WalkingManeuver(route.distance, 'Arrive at the entrance'));
+    result.add(
+      WalkingManeuver(route.distance, 'Arrive at ${route.arrivalLabel}'),
+    );
     result.sort((a, b) => a.at.compareTo(b.at));
     return List.unmodifiable(result);
   }

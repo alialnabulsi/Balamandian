@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "uob-qalhat",
-  "revision": "2026-12-01-stage1-5",
+  "revision": "2026-12-01-stage2-1",
   "name": "University of Balamand",
   "center": [
     35.7836648,
@@ -22,5 +22,5 @@
   "site_features": true,
   "source": "2020 Campus Mass Plan, Pix4D UNI 2025 and reconciled campus survey export",
   "source_url": "https://www.balamand.edu.lb/ContactUs/Pages/ContactUs.aspx",
-  "notes": "Partial current-survey coverage. Site features are display geometry. No verified operational boundary or routing graph."
+  "notes": "Source-supported outdoor route previews. Access and entrances require field verification."
 }

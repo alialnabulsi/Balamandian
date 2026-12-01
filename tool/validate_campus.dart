@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:balamandian/data/services/campus_dataset_service.dart';
+import 'package:balamandian/domain/models/campus/campus_data.dart';
 
 void main(List<String> arguments) {
   final directory = arguments.isEmpty ? 'assets/maps/campus' : arguments.single;
@@ -56,6 +57,14 @@ void main(List<String> arguments) {
     if (!data.routingAvailable) {
       stdout.writeln(
         'Walking directions unavailable: supply verified paths and entrances.',
+      );
+    } else if (!data.fixture) {
+      final confirmed = data.entrances.values.where(
+        (e) => e.evidence == RouteEvidence.fieldConfirmed && !e.restricted,
+      );
+      stdout.writeln(
+        '${confirmed.length} field-confirmed access points. '
+        '${data.liveRoutingAvailable ? 'Live routing data present.' : 'Preview and simulation only.'}',
       );
     }
     stdout.writeln(

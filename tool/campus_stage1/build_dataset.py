@@ -17,6 +17,7 @@ from shapely.ops import unary_union
 
 from geopackage import write_package
 from models import build_models
+from pedestrian import REVISION as WALKING_REVISION, build_pedestrian
 from register_cad import mapped, preview_point
 
 REVISION = '2026-12-01-stage1-5'
@@ -518,7 +519,18 @@ def execute(args):
         for i, f in enumerate(features) if f['properties']['layer'] in ('roof_level', 'tower')
     ]
     layers['other_survey_roof_candidates'] = [(p, g) for p, g in layers['other_survey_roof_candidates'] if not g.is_empty]
-    summary = {'revision': REVISION, 'survey_source_sha256': sha256(args.survey),
+    routing = {'entrances': [], 'pedestrian_nodes': [], 'pedestrian_edges': []}
+    metadata = METADATA
+    walking_summary = None
+    if args.pedestrian:
+        with rasterio.open(source / '3_dsm_ortho/extras/dtm/UNI_dtm.tif') as dtm:
+            walking_layers, walking_summary = build_pedestrian(
+                document(args.pedestrian), boxes, site + mobile_trees, places, dtm)
+        layers.update(walking_layers)
+        routing = {name: walking_layers[name] for name in routing}
+        metadata = {**METADATA, 'revision': WALKING_REVISION, 'notes':
+                    'Source-supported outdoor route previews. Access and entrances require field verification.'}
+    summary = {'revision': metadata['revision'], 'survey_source_sha256': sha256(args.survey),
                'hand_source_sha256': sha256(args.hand),
                'cad_registration': registration, 'survey_coverage_m2': round(coverage.area, 1),
                'survey_buildings': len(candidates), 'buildings': len(boxes), 'sections': len(sections), 'destinations': len(places),
@@ -526,11 +538,18 @@ def execute(args):
                'tree_status': tree_status, 'master_layers': {name: len(rows) for name, rows in layers.items()},
                'unresolved': curation['unresolved'], 'hand_matches': duplicate_matches,
                'rights': 'Attribution: University of Balamand GIS Center; Ali Ahmad Al Nabulsi and Mohammad Hani Abou Naasse. Confirm reuse rights before external distribution.'}
+    if walking_summary is not None:
+        summary['base_map_revision'] = REVISION
+        summary['pedestrian_network'] = {key: value for key, value in walking_summary.items()
+                                         if key != 'destination_coverage'}
     args.output.mkdir(parents=True, exist_ok=True)
     args.assets.mkdir(parents=True, exist_ok=True)
     build_models(args.assets)
     write_package(args.output / 'uob-campus-stage1.gpkg', layers, summary)
     (args.output / 'geographic-validation.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding='utf-8')
+    if walking_summary is not None:
+        (args.output / 'pedestrian-coverage.json').write_text(
+            json.dumps(walking_summary, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     (args.output / 'building-decisions.json').write_text(json.dumps(decisions, indent=2, ensure_ascii=False), encoding='utf-8')
     with (args.output / 'building-decisions.csv').open('w', encoding='utf-8-sig', newline='') as file:
         columns = ['number', 'id', 'name', 'decision', 'reason', 'height_m', 'height_status', 'source_height_m',
@@ -539,10 +558,9 @@ def execute(args):
         writer.writeheader()
         writer.writerows(decisions)
     for key, records in {'buildings': sections, 'destinations': places, 'replacement_areas': masks,
-                         'site_features': site + mobile_trees, 'boundary': [], 'entrances': [],
-                         'pedestrian_nodes': [], 'pedestrian_edges': []}.items():
+                         'site_features': site + mobile_trees, 'boundary': [], **routing}.items():
         write_vectors(args.assets / f'{key}.geojson', records)
-    (args.assets / 'campus.json').write_text(json.dumps(METADATA, indent=2) + '\n', encoding='utf-8')
+    (args.assets / 'campus.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({k: summary[k] for k in ('buildings', 'sections', 'destinations', 'render_decisions', 'site_features', 'tree_status')}, indent=2))
 
 
@@ -551,4 +569,5 @@ if __name__ == '__main__':
     for flag in ('survey', 'hand', 'cad', 'registration', 'pix4d', 'assets', 'output'):
         parser.add_argument('--' + flag, required=True, type=Path)
     parser.add_argument('--mapbox', type=Path)
+    parser.add_argument('--pedestrian', type=Path, help='Reviewed pedestrian curation JSON')
     execute(parser.parse_args())

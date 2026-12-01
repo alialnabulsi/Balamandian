@@ -29,10 +29,15 @@ class CampusLocationStatus extends StatelessWidget {
       LocationAccess.denied => 'Location permission denied.',
       LocationAccess.permanentlyDenied => 'Allow location access in Settings.',
       LocationAccess.disabled => 'Location services are off.',
+      LocationAccess.approximatePermission =>
+        'Allow precise location in Settings.',
+      LocationAccess.imprecise => 'Waiting for a more accurate location.',
+      LocationAccess.stale => 'Waiting for a fresh location.',
       _ => 'Location unavailable. Try again outdoors.',
     };
     final settings =
         access == LocationAccess.permanentlyDenied ||
+        access == LocationAccess.approximatePermission ||
         access == LocationAccess.disabled;
     return Semantics(
       liveRegion: true,

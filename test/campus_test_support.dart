@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:balamandian/data/repositories/campus_repository.dart';
@@ -23,7 +24,26 @@ Map<String, String> campusDocuments({bool fixture = true}) {
   };
 }
 
-CampusData campusFixture() => CampusDatasetService().parse(campusDocuments());
+CampusData campusFixture({bool fieldConfirmed = false}) {
+  final documents = campusDocuments();
+  if (fieldConfirmed) {
+    final metadata = jsonDecode(documents['campus']!) as Json;
+    metadata['fixture'] = false;
+    documents['campus'] = jsonEncode(metadata);
+    for (final name in ['entrances', 'pedestrian_edges']) {
+      final collection = jsonDecode(documents[name]!) as Json;
+      for (final feature in collection['features'] as List) {
+        final properties = feature['properties'] as Json;
+        properties['verification'] = 'field_confirmed';
+        properties['revision'] = 'test-only';
+        properties['source'] = 'Synthetic test data';
+        if (name == 'pedestrian_edges') properties['snap_radius_m'] = 4;
+      }
+      documents[name] = jsonEncode(collection);
+    }
+  }
+  return CampusDatasetService().parse(documents);
+}
 
 class FakeCampusRepository implements CampusRepository {
   FakeCampusRepository(this.data);
@@ -85,12 +105,18 @@ class FakeCampusMapAdapter implements CampusMapAdapter {
   }
 
   @override
-  Future<void> route(CampusRoute? route) async {
+  Future<void> route(
+    CampusRoute? route, {
+    List<CampusRoute> alternatives = const [],
+  }) async {
     renderedRoute = route;
   }
 
   @override
-  Future<void> fit(CampusRoute route) async {
+  Future<void> fit(
+    CampusRoute route, {
+    List<CampusRoute> alternatives = const [],
+  }) async {
     fits++;
   }
 

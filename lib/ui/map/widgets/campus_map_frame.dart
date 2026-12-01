@@ -99,7 +99,10 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
           if (mounted) {
             model.viewport(
               top: panelTop + 12,
-              right: !model.searching && clearHeight >= _controls
+              right:
+                  !model.searching &&
+                      !model.navigating &&
+                      clearHeight >= _controls
                   ? _controlWidth + 32
                   : 24,
               bottom: cameraBottom,
@@ -140,7 +143,9 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
                 child: CampusMapHeader(model: model),
               ),
             ),
-            if (!model.searching && clearHeight >= _controls)
+            if (!model.searching &&
+                !model.navigating &&
+                clearHeight >= _controls)
               Positioned(
                 key: const ValueKey('campus-floating-controls'),
                 top: controlsTop,
@@ -216,6 +221,19 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
                     }
                   },
                   child: CampusMapNotice(model: model),
+                ),
+              ),
+            if (model.mode == CampusMapMode.planning &&
+                model.canSimulate &&
+                keyboard == 0)
+              Positioned(
+                right: 16,
+                bottom: bottom + sheet + (notice ? noticeHeight + 46 : 12),
+                child: FloatingActionButton.small(
+                  heroTag: 'campus-outdoor-demo',
+                  tooltip: 'Simulate walk (demo mode)',
+                  onPressed: () => model.beginNavigation(simulate: true),
+                  child: const Icon(Icons.play_arrow_rounded),
                 ),
               ),
           ],

@@ -166,7 +166,9 @@ class _MainAppState extends State<MainApp> {
         repository: AssetCampusRepository(
           read: rootBundle.loadString,
           fixture:
-              kDebugMode && const bool.fromEnvironment('CAMPUS_MAP_FIXTURES'),
+              kDebugMode &&
+              CampusMapViewModel.demoBuild &&
+              const bool.fromEnvironment('CAMPUS_MAP_FIXTURES'),
         ),
         location: CampusLocationRepository(ForegroundCampusLocationService()),
         debugGraph:

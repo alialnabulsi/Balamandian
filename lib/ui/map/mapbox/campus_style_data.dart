@@ -44,9 +44,16 @@ abstract final class CampusStyleData {
       }),
     ),
   );
-  static Json route(CampusRoute? route) => featureCollection(
-    route == null || route.points.length < 2 ? [] : [lineFeature(route.points)],
-  );
+  static Json route(
+    CampusRoute? route, {
+    List<CampusRoute> alternatives = const [],
+  }) => featureCollection([
+    for (final other in alternatives)
+      if (other.points.length >= 2)
+        lineFeature(other.points, {'alternative': true}),
+    if (route != null && route.points.length >= 2)
+      lineFeature(route.points, {'alternative': false}),
+  ]);
   static Json endpoints(CampusRoute? route) => featureCollection(
     route == null
         ? []
@@ -117,10 +124,26 @@ abstract final class CampusStyleData {
       },
     },
     {
+      'id': 'campus-route-alternatives',
+      'type': 'line',
+      'source': 'campus-route',
+      'slot': 'top',
+      'filter': _alternativeRoute,
+      'layout': {'line-cap': 'round', 'line-join': 'round'},
+      'paint': {
+        'line-color': CampusMapTokens.route,
+        'line-width': 3,
+        'line-dasharray': [2, 1.5],
+        'line-opacity': .65,
+        'line-emissive-strength': 1,
+      },
+    },
+    {
       'id': 'campus-route-casing',
       'type': 'line',
       'source': 'campus-route',
       'slot': 'top',
+      'filter': ['!', _alternativeRoute],
       'layout': {'line-cap': 'round', 'line-join': 'round'},
       'paint': {
         'line-color': CampusMapTokens.casing,
@@ -133,6 +156,7 @@ abstract final class CampusStyleData {
       'type': 'line',
       'source': 'campus-route',
       'slot': 'top',
+      'filter': ['!', _alternativeRoute],
       'layout': {'line-cap': 'round', 'line-join': 'round'},
       'paint': {
         'line-color': CampusMapTokens.route,
@@ -209,6 +233,12 @@ abstract final class CampusStyleData {
         'circle-emissive-strength': 1,
       },
     },
+  ];
+
+  static const _alternativeRoute = [
+    '==',
+    ['get', 'alternative'],
+    true,
   ];
 
   static const destinationsLayer = 'campus-destination-dots';

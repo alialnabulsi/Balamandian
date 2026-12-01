@@ -148,6 +148,14 @@ class CampusDatasetService {
         'unknown' => PathAccessibility.unknown,
         _ => throw const FormatException('Invalid accessibility status.'),
       };
+      final level = p['level'] ?? 0;
+      if (level is! int) _fail('Edge level must be an integer.');
+      final snapRadius = p['snap_radius_m'] == null
+          ? null
+          : _number(p, 'snap_radius_m');
+      if (snapRadius != null && (snapRadius < 0 || snapRadius > 8)) {
+        _fail('Invalid edge snap radius.');
+      }
       final e = PedestrianEdge(
         id: _text(p, 'id'),
         from: _text(p, 'from'),
@@ -160,9 +168,20 @@ class CampusDatasetService {
         accessibility: accessibility,
         restricted: p['restricted'] == true,
         slope: p['slope'] == null ? null : _number(p, 'slope'),
+        evidence: _routingEvidence(p, fixture: meta['fixture'] == true),
+        level: level,
+        source: _optionalText(p, 'source'),
+        surface: _optionalText(p, 'surface'),
+        snapRadius: snapRadius,
+        walkableAreaId: _optionalText(p, 'walkable_area_id'),
       );
       if (!nodes.containsKey(e.from) || !nodes.containsKey(e.to)) {
         _fail('Missing endpoint on ${e.id}.');
+      }
+      if (e.evidence != RouteEvidence.uncertain &&
+          meta['fixture'] != true &&
+          (e.source == null || _optionalText(p, 'revision') == null)) {
+        _fail('Routable edges require source and revision.');
       }
       // Connectivity is explicit; crossing lines never create graph junctions.
       if (e.points.first.distanceTo(nodes[e.from]!.point) > .05 ||
@@ -179,6 +198,15 @@ class CampusDatasetService {
     final entrances = <String, CampusEntrance>{};
     for (final f in _features(collections['entrances']!)) {
       final p = f['properties'] as Json;
+      if (p['restricted'] != null && p['restricted'] is! bool) {
+        _fail('Entrance restricted must be boolean.');
+      }
+      final accessibility = switch (p['accessibility']) {
+        'verified' => PathAccessibility.verified,
+        'inaccessible' => PathAccessibility.inaccessible,
+        'unknown' || null => PathAccessibility.unknown,
+        _ => throw const FormatException('Invalid entrance accessibility.'),
+      };
       final e = CampusEntrance(
         id: _text(p, 'id'),
         name: _text(p, 'name'),
@@ -186,10 +214,20 @@ class CampusDatasetService {
         nodeId: _text(p, 'node_id'),
         point: GeoPoint.parse(f['geometry']['coordinates']),
         buildingId: _optionalText(p, 'building_id'),
+        type: _optionalText(p, 'type') ?? 'door',
+        evidence: _routingEvidence(p, fixture: meta['fixture'] == true),
+        accessibility: accessibility,
+        restricted: p['restricted'] == true,
+        source: _optionalText(p, 'source'),
       );
       if (!destinations.containsKey(e.destinationId) ||
           !nodes.containsKey(e.nodeId)) {
         _fail('Invalid entrance reference.');
+      }
+      if (e.evidence != RouteEvidence.uncertain &&
+          meta['fixture'] != true &&
+          (e.source == null || _optionalText(p, 'revision') == null)) {
+        _fail('Routable entrances require source and revision.');
       }
       if (e.point.distanceTo(nodes[e.nodeId]!.point) > .05) {
         _fail('Entrance must coincide with its graph node.');
@@ -251,6 +289,17 @@ class CampusDatasetService {
       siteFeatures: collections[siteFeaturesFile] ?? featureCollection([]),
     );
   }
+
+  RouteEvidence _routingEvidence(
+    Json p, {
+    required bool fixture,
+  }) => switch (p['verification']) {
+    'field_confirmed' => RouteEvidence.fieldConfirmed,
+    'source_supported' => RouteEvidence.sourceSupported,
+    'uncertain' => RouteEvidence.uncertain,
+    null => fixture ? RouteEvidence.fieldConfirmed : RouteEvidence.uncertain,
+    _ => throw const FormatException('Invalid routing verification status.'),
+  };
 
   void _siteFeature(Json properties, Json geometry) {
     _text(properties, 'source');

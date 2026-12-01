@@ -20,11 +20,16 @@ class ForegroundCampusLocationService implements CampusLocationService {
     if (permission == LocationPermission.denied && request) {
       permission = await Geolocator.requestPermission();
     }
+    if (permission == LocationPermission.whileInUse ||
+        permission == LocationPermission.always) {
+      return await Geolocator.getLocationAccuracy() ==
+              LocationAccuracyStatus.reduced
+          ? LocationAccess.approximatePermission
+          : LocationAccess.ready;
+    }
     return switch (permission) {
       LocationPermission.denied => LocationAccess.denied,
       LocationPermission.deniedForever => LocationAccess.permanentlyDenied,
-      LocationPermission.whileInUse ||
-      LocationPermission.always => LocationAccess.ready,
       _ => LocationAccess.unavailable,
     };
   }
@@ -34,7 +39,7 @@ class ForegroundCampusLocationService implements CampusLocationService {
       Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
-          distanceFilter: 3,
+          distanceFilter: 0,
         ),
       ).map(
         (p) => NavigationFix(

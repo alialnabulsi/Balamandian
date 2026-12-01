@@ -37,4 +37,17 @@ Stage 1.4 uses per-building metre tolerances and join styles to refine selected 
 
 Stage 1.5 uses `straight_wall_tolerances_m` to simplify six angular buildings after generating the site surfaces. The Technology roof sections are simplified together as an edge-matched coverage. The build checks section and footprint topology, shared seams, neighboring footprints, symmetric difference and boundary displacement. The mobile export retains the accepted catalog coordinates, surface traces, masks and canopy dimensions. [Stage 1.5 report](../../Docs/campus-stage-1-5.md)
 
+The Stage 2.1 outdoor graph uses `--pedestrian tool/campus_stage1/pedestrian_curation.json`. Use a separate output directory to retain your base geographic evidence. The curation paths are measured on the same registered Pix4D preview grid. Graph edges, arrival points and the plaza visibility links are constructed in EPSG:32636. The build checks roof, garden, grade-break and inferred tree stem clearance before exporting WGS84 routing collections.
+
+```powershell
+$stage2 = 'build/campus-stage-21'
+& $python tool/campus_stage1/build_dataset.py --survey $survey --hand $hand --cad "$evidence/cad-extract.json" --registration "$evidence/cad-registration.json" --pix4d $pix4d --mapbox "$evidence/mapbox-building-comparison.json" --pedestrian tool/campus_stage1/pedestrian_curation.json --assets "$stage2/export" --output $stage2
+& $python tool/campus_stage1/pedestrian_qa.py "$stage2/uob-campus-stage1.gpkg" "$pix4d/1_initial/report/html/orthomosaic_preview.png" "$stage2/evidence"
+dart tool/validate_campus.dart "$stage2/export"
+```
+
+The GeoPackage keeps the routeable network, plaza, grade-break, excluded links and survey points. The QA command emits the network atlas, obstacle checks, per-destination coverage, and separate preview and field-confirmed reachability matrices. [Stage 2.1 report](../../Docs/campus-stage-2-1.md)
+
+After field verification, record `verification: field_confirmed` and the dated evidence in `source` on a path or walkable area. Record a surveyed lateral GPS tolerance in `snap_radius_m` where the field record supports it. An arrival can carry the same verification and source in a sixth object in its curation row, with optional `accessibility` and `restricted` fields. Set the arrival kind to `door` for a confirmed threshold. Use the field-confirmed reachability matrix to check the effect of approvals.
+
 The DTM and downsampled DSM used for tree checks ship with the audited Pix4D project. The full-resolution DSM is sampled at building interiors and the DTM is sampled beside the footprints. Derived geometry previews use the existing Pix4D preview and the same projected affine. None of these rasters is bundled into Flutter. The source notice requests attribution to the UOB GIS Center, Ali Ahmad Al Nabulsi and Mohammad Hani Abou Naasse. Confirm permissions before distributing derivatives.

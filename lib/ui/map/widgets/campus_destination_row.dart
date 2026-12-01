@@ -22,7 +22,7 @@ class CampusDestinationRow extends StatelessWidget {
         _ => Icons.location_on_outlined,
       }),
       title: Text(destination.name),
-      subtitle: Text('${destination.code} · ${destination.category}'),
+      subtitle: Text(destination.category),
       trailing: const Icon(Icons.chevron_right),
       onTap: onSelected,
     ),

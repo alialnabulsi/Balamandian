@@ -1,5 +1,8 @@
 # Outdoor campus map and navigation foundation
 
+See [Stage 2.1](campus-stage-2-1.md) for the current production graph and
+preview availability. This document records the original map foundation.
+
 Implemented on `feature/campus-map`, created from fetched `origin/dev` at
 `c5f4337`. Work is intentionally uncommitted and unpushed. Neither backend project
 is changed. Indoor navigation is deferred.

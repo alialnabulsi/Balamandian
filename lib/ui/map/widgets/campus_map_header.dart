@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../view_models/campus_map_view_model.dart';
 import 'campus_category_filters.dart';
 import 'campus_search_bar.dart';
+import 'campus_next_instruction.dart';
+import 'campus_planner_endpoints.dart';
 
 class CampusMapHeader extends StatelessWidget {
   const CampusMapHeader({super.key, required this.model});
@@ -12,7 +14,11 @@ class CampusMapHeader extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      if (!model.navigating)
+      if (model.mode == CampusMapMode.planning)
+        CampusPlannerEndpoints(model: model)
+      else if (model.navigating)
+        CampusNextInstruction(model: model)
+      else
         CampusSearchBar(
           query: model.searching ? model.query : '',
           searching: model.searching,
@@ -28,13 +34,13 @@ class CampusMapHeader extends StatelessWidget {
           onSelected: model.category,
         ),
       ],
-      if (model.data!.fixture)
+      if (model.demoMode)
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'DEMO · Synthetic London network',
+              model.simulated ? 'Demo · Simulated location' : 'Demo mode',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 backgroundColor: Theme.of(context).colorScheme.surface,
               ),
