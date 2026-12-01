@@ -30,15 +30,16 @@ class TaskKanbanColumn extends StatelessWidget {
     },
     builder: (context, candidates, rejected) {
       final scheme = Theme.of(context).colorScheme;
+      final active = highlighted || candidates.isNotEmpty;
       return Container(
-        key: ValueKey('column-${status.value}'),
+        key: ValueKey('column-surface-${status.value}'),
         constraints: const BoxConstraints(minHeight: 240),
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: highlighted ? scheme.primaryContainer : Colors.transparent,
+          color: active ? scheme.primaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(AppTokens.surfaceRadius),
           border: Border.all(
-            color: highlighted ? scheme.primary : Colors.transparent,
+            color: active ? scheme.primary : Colors.transparent,
             width: 2,
           ),
         ),
@@ -49,15 +50,18 @@ class TaskKanbanColumn extends StatelessWidget {
               header: true,
               child: Text(
                 '${status.label}  ${tasks.length}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             const Divider(height: 1),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             for (final task in tasks)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: cardBuilder(task),
               ),
           ],

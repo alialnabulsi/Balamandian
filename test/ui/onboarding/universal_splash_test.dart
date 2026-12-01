@@ -241,7 +241,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.byType(SplashScreen), findsNothing);
-      final market = find.text('Marketplace');
+      final market = find.text('Places');
       final marketTitle = tester.element(market);
       for (var i = 0; i < 2; i++) {
         background(tester);

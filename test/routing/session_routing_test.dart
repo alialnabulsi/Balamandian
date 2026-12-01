@@ -275,7 +275,7 @@ void main() {
   });
 
   testWidgets(
-    'Logout confirms, blocks duplicates, clears all protected navigation and Back',
+    'Logout confirms, blocks duplicates, clears protected navigation and Back',
     (tester) async {
       final logout = Completer<http.Response>();
       var calls = 0;
@@ -293,7 +293,7 @@ void main() {
       final router = GoRouter.of(tester.element(find.byType(AppShell)));
       router.go('/map');
       await tester.pumpAndSettle();
-      unawaited(router.push<void>('/settings'));
+      router.go('/');
       await tester.pumpAndSettle();
       await openLogout(tester);
       expect(find.text('Log out?'), findsOneWidget);

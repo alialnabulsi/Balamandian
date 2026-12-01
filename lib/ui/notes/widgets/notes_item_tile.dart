@@ -24,7 +24,7 @@ class NotesFolderTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(
           folder.playground
-              ? Icons.auto_awesome_outlined
+              ? Icons.folder_open_outlined
               : Icons.folder_outlined,
         ),
         title: Text(folder.name),

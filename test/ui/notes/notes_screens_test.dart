@@ -120,6 +120,8 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Playground'), findsOneWidget);
+      expect(find.byIcon(Icons.folder_open_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.auto_awesome_outlined), findsNothing);
       await tester.tap(find.text('Lecture notes'));
       await tester.pumpAndSettle();
       expect(find.byType(NoteEditorScreen), findsOneWidget);

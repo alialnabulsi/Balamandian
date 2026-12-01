@@ -98,6 +98,11 @@ void main() {
       );
       await tester.enterText(fields.first, 'Plan project');
       await tester.enterText(fields.last, 'Draft notes');
+      final inProgress = find.widgetWithText(ChoiceChip, 'In progress');
+      await tester.tap(inProgress);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(inProgress).selected, isTrue);
+      expect(find.byType(DropdownButtonFormField<TaskStatus>), findsNothing);
       repo.failure = TaskFailure.network;
       await tester.ensureVisible(find.text('Save task'));
       await tester.tap(find.text('Save task'));
@@ -112,6 +117,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(TaskEditorSheet), findsNothing);
       expect(find.text('Plan project'), findsOneWidget);
+      expect(repo.items.single.status, TaskStatus.inProgress);
       await tester.tap(find.byTooltip('Edit Plan project'));
       await tester.pumpAndSettle();
       await tester.enterText(fields.last, '');
@@ -384,13 +390,13 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 16));
       final target = tester.widget<Container>(
-        find.byKey(const ValueKey('column-done')),
+        find.byKey(const ValueKey('column-surface-done')),
       );
       expect(
         (target.decoration as BoxDecoration).color,
-        Theme.of(tester.element(find.byKey(const ValueKey('column-done'))))
-            .colorScheme
-            .primaryContainer,
+        Theme.of(
+          tester.element(find.byKey(const ValueKey('column-surface-done'))),
+        ).colorScheme.primaryContainer,
       );
       await gesture.up();
       await tester.pumpAndSettle();
@@ -419,7 +425,7 @@ void main() {
     },
   );
   testWidgets(
-    'Phone edge scrolling reaches the last Kanban column during a drag',
+    'Phone keeps all Kanban columns visible and moves a held task directly',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 600);
@@ -439,15 +445,31 @@ void main() {
           ),
         ),
       );
+      final board = find.byType(TaskKanbanBoard);
+      final boardRect = tester.getRect(board);
+      for (final status in TaskStatus.values) {
+        final column = tester.getRect(
+          find.byKey(ValueKey('column-${status.value}')),
+        );
+        expect(column.left, greaterThanOrEqualTo(boardRect.left));
+        expect(column.right, lessThanOrEqualTo(boardRect.right));
+      }
+      expect(
+        find.descendant(
+          of: board,
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
       final gesture = await tester.startGesture(
         tester.getTopLeft(find.byKey(ValueKey('drag-${task.id}'))) +
             const Offset(30, 30),
       );
       await tester.pump(const Duration(milliseconds: 600));
-      await gesture.moveTo(const Offset(338, 100));
-      for (var i = 0; i < 150; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
+      await gesture.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('column-done'))),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
       await gesture.up();
       await tester.pumpAndSettle();
       expect(moves, [TaskStatus.done]);

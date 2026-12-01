@@ -8,6 +8,7 @@ import '../../core/ui/buttons/async_action_button.dart';
 import '../../core/ui/form_message.dart';
 import '../view_models/task_editor_view_model.dart';
 import '../view_models/task_planner_view_model.dart';
+import 'task_status_selector.dart';
 
 class TaskEditorSheet extends StatefulWidget {
   const TaskEditorSheet({super.key, required this.planner, this.task});
@@ -118,20 +119,9 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                     onChanged: (value) => _model.details = value,
                   ),
                   const SizedBox(height: 16),
-                  DropdownButtonFormField<TaskStatus>(
-                    initialValue: _model.status,
-                    decoration: const InputDecoration(labelText: 'Status'),
-                    isExpanded: true,
-                    items: [
-                      for (final status in TaskStatus.values)
-                        DropdownMenuItem(
-                          value: status,
-                          child: Text(status.label),
-                        ),
-                    ],
-                    onChanged: _model.saving
-                        ? null
-                        : (value) => _model.status = value!,
+                  TaskStatusSelector(
+                    value: _model.status,
+                    onChanged: _model.saving ? null : _model.setStatus,
                   ),
                   const SizedBox(height: 20),
                   AsyncActionButton(
