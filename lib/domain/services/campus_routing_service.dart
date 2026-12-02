@@ -1,6 +1,7 @@
 import '../models/campus/campus_data.dart';
 import '../models/campus/campus_route.dart';
 import '../models/campus/geo_point.dart';
+import 'campus_routing_geometry.dart';
 
 /// Policies may add nonnegative penalties; geometric distance remains a lower
 /// bound, keeping the great-circle A* heuristic admissible and consistent.
@@ -8,15 +9,40 @@ class WalkingPolicy {
   const WalkingPolicy({
     this.avoidStairs = false,
     this.requireVerifiedAccess = false,
+    this.allowProvisional = true,
+    this.preferPedestrian = false,
   });
   final bool avoidStairs, requireVerifiedAccess;
+  final bool allowProvisional, preferPedestrian;
+  bool _permitsEvidence(RouteEvidence evidence) =>
+      evidence == RouteEvidence.fieldConfirmed ||
+      (allowProvisional && evidence == RouteEvidence.sourceSupported);
+
+  bool permitsEntrance(CampusEntrance entrance) =>
+      !entrance.restricted &&
+      _permitsEvidence(entrance.evidence) &&
+      (!requireVerifiedAccess ||
+          entrance.accessibility == PathAccessibility.verified);
+
   bool permits(PedestrianEdge edge) =>
       !edge.restricted &&
+      _permitsEvidence(edge.evidence) &&
       !(avoidStairs && edge.type == 'stairs') &&
       !(requireVerifiedAccess &&
           (edge.type == 'stairs' ||
               edge.accessibility != PathAccessibility.verified));
-  double penalty(PedestrianEdge edge) => 0;
+  double penalty(PedestrianEdge edge) {
+    if (!preferPedestrian) return 0;
+    final grade = edge.slope?.abs() ?? 0;
+    final gradeCost = grade > .06 ? edge.distance * grade * 2 : 0.0;
+    return gradeCost +
+        switch (edge.type) {
+          'crossing' => 12,
+          'shared_road' => edge.distance * .35,
+          'stairs' => edge.distance * .25,
+          _ => 0,
+        };
+  }
 }
 
 class CampusRoutingService {
@@ -30,6 +56,7 @@ class CampusRoutingService {
     bool dijkstra = false,
     List<RouteArc> extraArcs = const [],
     GeoPoint? virtualStart,
+    Set<String> excludedEdges = const {},
   }) {
     final coordinates = {
       for (final n in data.nodes.values) n.id: n.point,
@@ -41,14 +68,16 @@ class CampusRoutingService {
     final adjacent = <String, List<RouteArc>>{};
     void add(RouteArc arc) => adjacent.putIfAbsent(arc.from, () => []).add(arc);
     for (final e in data.edges.values) {
-      if (!policy.permits(e)) continue;
+      if (excludedEdges.contains(e.id) || !policy.permits(e)) continue;
       add(RouteArc(e, e.from, e.to, e.points));
       if (e.bidirectional) {
         add(RouteArc(e, e.to, e.from, e.points.reversed.toList()));
       }
     }
     for (final arc in extraArcs) {
-      if (policy.permits(arc.edge)) add(arc);
+      if (!excludedEdges.contains(arc.edge.id) && policy.permits(arc.edge)) {
+        add(arc);
+      }
     }
     for (final list in adjacent.values) {
       list.sort(
@@ -91,7 +120,8 @@ class CampusRoutingService {
         );
       }
       for (final arc in adjacent[current.node] ?? <RouteArc>[]) {
-        final penalty = policy.penalty(arc.edge);
+        final penalty =
+            policy.penalty(arc.edge) * (arc.distance / arc.edge.distance);
         if (!penalty.isFinite || penalty < 0) {
           throw ArgumentError(
             'Routing penalties must be finite and nonnegative.',
@@ -113,19 +143,21 @@ class CampusRoutingService {
     CampusDestination destination, {
     WalkingPolicy policy = const WalkingPolicy(),
     String? entranceId,
+    Set<String> excludedEdges = const {},
   }) {
     if (!data.routingAvailable) {
       throw const CampusRoutingException(
-        'Verified campus walkways and entrances are not available yet. You can still explore the map.',
+        'Campus walking routes are unavailable for this dataset.',
       );
     }
     final targets = destination.entranceIds
         .where((id) => entranceId == null || entranceId == id)
         .map((id) => data.entrances[id]!)
+        .where(policy.permitsEntrance)
         .toList();
     if (targets.isEmpty) {
       throw const CampusRoutingException(
-        'This destination has no verified walking entrance yet.',
+        'This destination has no walking approach with these access settings.',
       );
     }
     if (origin.accuracy != null &&
@@ -136,9 +168,45 @@ class CampusRoutingService {
         'Your location is too imprecise. Move into open sky or choose a starting entrance.',
       );
     }
-    final starts = <({String node, GeoPoint? point, List<RouteArc> arcs})>[];
-    if (origin.nodeId != null) {
-      starts.add((node: origin.nodeId!, point: null, arcs: const []));
+    final starts =
+        <
+          ({
+            String node,
+            GeoPoint? point,
+            List<RouteArc> arcs,
+            RouteEvidence evidence,
+          })
+        >[];
+    if (origin.destinationId case final id?) {
+      final exits = data.destinations[id]?.entranceIds ?? const [];
+      for (final id in exits) {
+        final entrance = data.entrances[id]!;
+        if (policy.permitsEntrance(entrance)) {
+          starts.add((
+            node: entrance.nodeId,
+            point: null,
+            arcs: const [],
+            evidence: entrance.evidence,
+          ));
+        }
+      }
+      if (starts.isEmpty) {
+        throw const CampusRoutingException(
+          'The starting place has no mapped walking approach.',
+        );
+      }
+    } else if (origin.nodeId != null) {
+      if (!policy._permitsEvidence(origin.evidence)) {
+        throw const CampusRoutingException(
+          'This starting approach is unavailable for live guidance.',
+        );
+      }
+      starts.add((
+        node: origin.nodeId!,
+        point: null,
+        arcs: const [],
+        evidence: origin.evidence,
+      ));
     } else if (origin.point case final point?) {
       final bounds = data.cameraBounds;
       if (point.longitude < bounds.first.longitude ||
@@ -151,10 +219,49 @@ class CampusRoutingService {
       }
       // This tolerance accommodates location noise, not permission to cross a
       // wall. Never draw or route a lateral connector from GPS to the path.
+      final matches = <({PedestrianEdge edge, LineProjection snap})>[];
       for (final edge in data.edges.values) {
         if (!policy.permits(edge)) continue;
         final snap = projectOnLine(point, edge.points);
-        if (snap.distance > (origin.accuracy == null ? 5 : 8)) continue;
+        final tolerance = origin.accuracy == null ? 5.0 : 8.0;
+        final radius =
+            edge.snapRadius ??
+            (data.fixture || origin.accuracy == null ? tolerance : 0.0);
+        if (snap.distance > tolerance || snap.distance > radius) continue;
+        if (crossesCampusBuilding(data.buildings, point, snap.point)) continue;
+        matches.add((edge: edge, snap: snap));
+      }
+      matches.sort((a, b) {
+        final order = a.snap.distance.compareTo(b.snap.distance);
+        return order == 0 ? a.edge.id.compareTo(b.edge.id) : order;
+      });
+      if (matches.isNotEmpty && origin.accuracy != null) {
+        final nearest = matches.first;
+        final ambiguous = matches
+            .skip(1)
+            .any(
+              (match) =>
+                  (match.edge.level != nearest.edge.level ||
+                      match.snap.distance <= nearest.snap.distance + 1) &&
+                  !samePathJunction(
+                    data,
+                    nearest.edge,
+                    match.edge,
+                    nearest.snap,
+                    match.snap,
+                  ),
+            );
+        if (ambiguous) {
+          throw const CampusRoutingException(
+            'Several levels or paths are close to this location. Choose your approach on the map.',
+          );
+        }
+      }
+      for (final match in matches) {
+        final edge = match.edge;
+        final snap = match.snap;
+        if (snap.distance > matches.first.snap.distance + 1) break;
+        if (edge.level != matches.first.edge.level) continue;
         final arcs = <RouteArc>[
           RouteArc(
             edge,
@@ -170,20 +277,18 @@ class CampusRoutingService {
               sliceLine(edge.points, 0, snap.along).reversed.toList(),
             ),
         ];
-        starts.add((node: '@origin', point: snap.point, arcs: arcs));
+        starts.add((
+          node: '@origin',
+          point: snap.point,
+          arcs: arcs,
+          evidence: edge.evidence,
+        ));
       }
       if (starts.isEmpty) {
         throw const CampusRoutingException(
-          'No verified walkway is close enough to safely match this location. Choose a starting entrance or press and hold on a verified path.',
+          'No supported walkway is close enough to match this location. Choose a mapped approach or press and hold on a walking path.',
         );
       }
-      starts.sort(
-        (a, b) =>
-            a.point!.distanceTo(point).compareTo(b.point!.distanceTo(point)),
-      );
-      // Avoid selecting a different parallel walkway merely for a shorter route.
-      final nearest = starts.first.point!.distanceTo(point);
-      starts.removeWhere((s) => s.point!.distanceTo(point) > nearest + 1);
     } else {
       throw const CampusRoutingException('Choose your starting point.');
     }
@@ -197,6 +302,7 @@ class CampusRoutingService {
           policy: policy,
           extraArcs: start.arcs,
           virtualStart: start.point,
+          excludedEdges: excludedEdges,
         );
         if (route != null && (best == null || route.cost < best.cost)) {
           best = CampusRoute(
@@ -204,6 +310,10 @@ class CampusRoutingService {
             start: route.start,
             end: route.end,
             entranceId: entrance.id,
+            departureEvidence: start.evidence,
+            arrivalType: entrance.type,
+            arrivalEvidence: entrance.evidence,
+            arrivalAccessibility: entrance.accessibility,
             cost: route.cost,
           );
         }
@@ -215,6 +325,52 @@ class CampusRoutingService {
       );
     }
     return best;
+  }
+
+  List<CampusRoute> planOptions(
+    CampusData data,
+    RouteOrigin origin,
+    CampusDestination destination, {
+    WalkingPolicy policy = const WalkingPolicy(),
+    String? entranceId,
+  }) {
+    final primary = plan(
+      data,
+      origin,
+      destination,
+      policy: policy,
+      entranceId: entranceId,
+    );
+    final alternatives = <CampusRoute>[];
+    for (final edgeId in primary.arcs.map((a) => a.edge.id).toSet()) {
+      try {
+        final candidate = plan(
+          data,
+          origin,
+          destination,
+          policy: policy,
+          entranceId: primary.entranceId,
+          excludedEdges: {edgeId},
+        );
+        if (candidate.distance <= primary.distance * 1.5 &&
+            _meaningfullyDifferent(primary, candidate) &&
+            alternatives.every((a) => _meaningfullyDifferent(a, candidate))) {
+          alternatives.add(candidate);
+        }
+      } on CampusRoutingException {
+        // The removed edge may be the only permitted connection.
+      }
+    }
+    alternatives.sort((a, b) => a.cost.compareTo(b.cost));
+    return List.unmodifiable([primary, ...alternatives.take(2)]);
+  }
+
+  bool _meaningfullyDifferent(CampusRoute first, CampusRoute second) {
+    final used = first.arcs.map((a) => a.edge.id).toSet();
+    final distinct = second.arcs.where((a) => !used.contains(a.edge.id));
+    final differentDistance = distinct.fold(0.0, (sum, a) => sum + a.distance);
+    return differentDistance >= 15 &&
+        differentDistance >= second.distance * .15;
   }
 }
 

@@ -7,17 +7,51 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../campus_test_support.dart';
 
 void main() {
-  test('Production contains a sourced campus reference and no invented paths or footprints', () {
-    final data = CampusDatasetService().parse(campusDocuments(fixture: false));
-    expect(data.fixture, isFalse);
-    expect(data.destinations.values.single.code, 'UOB');
-    expect(data.nodes, isEmpty);
-    expect(data.edges, isEmpty);
-    expect(data.buildings['features'], isEmpty);
-    expect(data.boundary['features'], isEmpty);
-    expect(data.routingAvailable, isFalse);
-    expect(data.provisionalBounds, isTrue);
-  });
+  test(
+    'Production catalog retains site geometry and carries preview routing',
+    () {
+      final data = CampusDatasetService().parse(
+        campusDocuments(fixture: false),
+      );
+      expect(data.fixture, isFalse);
+      expect(data.destinations['uob-campus']!.code, 'UOB');
+      expect(data.destinations.values, hasLength(greaterThan(45)));
+      expect(
+        data.destinations.values.where((d) => d.buildingId != null),
+        isNotEmpty,
+      );
+      expect(data.nodes, isNotEmpty);
+      expect(data.edges, isNotEmpty);
+      expect(data.buildings['features'], isNotEmpty);
+      final siteFeatures = data.siteFeatures['features'] as List;
+      expect(
+        siteFeatures.map((f) => f['properties']['kind']).toSet(),
+        containsAll([
+          'tree',
+          'walkway',
+          'road',
+          'gate',
+          'sports',
+          'parking',
+          'stairs',
+          'landmark',
+          'access_point',
+        ]),
+      );
+      final trees = siteFeatures.where(
+        (f) => f['properties']['kind'] == 'tree',
+      );
+      expect(trees, hasLength(1840));
+      expect(
+        trees.every((f) => (f['properties']['height_m'] as num) > 0),
+        isTrue,
+      );
+      expect(data.boundary['features'], isEmpty);
+      expect(data.routingAvailable, isTrue);
+      expect(data.liveRoutingAvailable, isFalse);
+      expect(data.provisionalBounds, isTrue);
+    },
+  );
   test('Fixture is separate, parses all geometry contracts and multiple building sections', () {
     final documents = campusDocuments();
     final buildings =

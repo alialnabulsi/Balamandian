@@ -13,6 +13,7 @@ import 'package:balamandian/ui/map/mapbox/campus_map_configuration.dart';
 import 'package:balamandian/ui/map/mapbox/mapbox_campus_adapter.dart';
 import 'package:balamandian/ui/map/mapbox/mapbox_campus_surface.dart';
 import 'package:balamandian/ui/map/view_models/campus_map_view_model.dart';
+import 'package:balamandian/ui/map/widgets/campus_destination_row.dart';
 import 'package:balamandian/ui/map/widgets/campus_map_screen.dart';
 import 'package:balamandian/ui/map/widgets/campus_panel.dart';
 import 'package:balamandian/ui/map/widgets/campus_search_bar.dart';
@@ -56,6 +57,7 @@ void main() {
         await settle(2000);
       }
 
+      final firstMap = Stopwatch()..start();
       await tester.pumpWidget(
         MaterialApp(
           theme: appTheme,
@@ -73,6 +75,7 @@ void main() {
       while (adapter == null && DateTime.now().isBefore(deadline)) {
         await settle(100);
       }
+      firstMap.stop();
       expect(adapter, isNotNull);
       expect(model.mapError, isNull);
       final media = MediaQuery.of(tester.element(find.byType(CampusMapScreen)));
@@ -81,6 +84,7 @@ void main() {
         'devicePixelRatio': media.devicePixelRatio,
         'textScaleAt16': media.textScaler.scale(16) / 16,
         'viewPadding': [media.viewPadding.top, media.viewPadding.bottom],
+        'firstMapReadyMs': firstMap.elapsedMilliseconds,
         'provider':
             'Injected denied/unavailable outcomes; no OS permission changes',
       };
@@ -112,10 +116,19 @@ void main() {
       await tester.tap(find.byTooltip('Clear search'));
       await settle();
       expect(model.query, isEmpty);
-      await tester.tap(find.text('University of Balamand'));
+      await tester.enterText(find.byType(TextField), 'University of Balamand');
+      await settle();
+      await tester.tap(
+        find.widgetWithText(CampusDestinationRow, 'University of Balamand'),
+      );
       await capture('07-destination-unavailable');
-      expect(find.text('Directions'), findsNothing);
-      expect(find.text('Walking directions coming soon'), findsOneWidget);
+      await tester.tap(find.text('Directions'));
+      await settle();
+      expect(find.text('From'), findsOneWidget);
+      expect(find.text('To'), findsOneWidget);
+      expect(find.textContaining('no mapped walking approach'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close directions'));
+      await settle();
       await tester.tap(find.byTooltip('Close map panel'));
       await settle();
       expect(find.byType(CampusPanel), findsNothing);
@@ -167,7 +180,7 @@ void main() {
       await tester.tap(find.text('Retry location'));
       await capture('10-location-unavailable');
       harness.currentState!.scale(2);
-      await model.select(model.data!.destinations.values.single);
+      await model.select(model.data!.destinations['uob-campus']!);
       await capture('11-enlarged-text');
       await tester.pumpWidget(const SizedBox.shrink());
       model.dispose();
@@ -203,29 +216,20 @@ void main() {
       await tester.runAsync(fixture.calculate);
       await settle();
       await capture('13-fixture-route-preview');
-      await tester.tap(find.byTooltip('Expand map panel'));
-      await settle();
-      final draggable = tester.widget<DraggableScrollableSheet>(
-        find.byType(DraggableScrollableSheet),
-      );
-      expect(draggable.controller!.size, closeTo(draggable.maxChildSize, .01));
-      await capture('15-fixture-planner-expanded');
-      await tester.dragFrom(
-        tester.getTopLeft(find.byType(CampusPanelHeader)) +
-            const Offset(40, 32),
-        const Offset(0, -450),
-      );
-      await settle();
-      await tester.ensureVisible(find.text('Simulate this route'));
-      await tester.tap(find.text('Simulate this route'));
-      await settle();
-      fixture.pauseSimulation();
-      await capture('14-fixture-simulation');
-      expect(fixture.simulated, isTrue);
-      expect(fixture.navigating, isTrue);
-      expect(find.byType(AppBottomBar), findsNothing);
-      fixture.endNavigation();
-      await settle();
+      final play = find.byTooltip('Simulate walk (demo mode)');
+      if (CampusMapViewModel.demoBuild) {
+        await tester.tap(play);
+        await settle();
+        fixture.pauseSimulation();
+        await capture('14-fixture-simulation');
+        expect(fixture.simulated, isTrue);
+        expect(fixture.navigating, isTrue);
+        expect(find.byType(AppBottomBar), findsNothing);
+        fixture.endNavigation();
+        await settle();
+      } else {
+        expect(play, findsNothing);
+      }
       fixture.closePlanning();
       await settle();
       expect(fixture.mode, CampusMapMode.selected);
@@ -328,7 +332,14 @@ void main() {
               .bottom,
           greaterThan(0),
         );
-        await tester.tap(find.text('University of Balamand'));
+        await tester.enterText(
+          find.byType(TextField),
+          'University of Balamand',
+        );
+        await settle();
+        await tester.tap(
+          find.widgetWithText(CampusDestinationRow, 'University of Balamand'),
+        );
         await settle();
         expect(
           MediaQuery.viewInsetsOf(tester.element(find.byType(CampusMapScreen)))
@@ -337,6 +348,35 @@ void main() {
         );
         expect(model.mode, CampusMapMode.selected);
         await capture('17-native-keyboard-selection');
+
+        await model.select(model.data!.destinations['uob-survey-b09-place']!);
+        model.directions();
+        model.chooseMapOrigin();
+        await settle();
+        final origin = model.data!.nodes['walk-main-gate-court']!.point;
+        final originPoint = adapter!.point(origin);
+        await map.setCamera(
+          mb.CameraOptions(
+            center: originPoint,
+            zoom: 18.5,
+            pitch: 0,
+            bearing: 0,
+          ),
+        );
+        await settle();
+        final pixel = await map.pixelForCoordinate(originPoint);
+        final screen =
+            tester.getTopLeft(find.byType(mb.MapWidget)) +
+            Offset(pixel.x, pixel.y);
+        debugPrint(
+          'MAP_UI_NATIVE_LONG_PRESS ${(screen.dx * deviceScale).round()} ${(screen.dy * deviceScale).round()}',
+        );
+        await settle(2400);
+        expect(model.startLabel, 'Selected path location');
+        expect(model.plannedRoute, isNotNull, reason: model.error);
+        expect(model.plannedRoute!.start.distanceTo(origin), lessThan(5));
+        await capture('17a-native-map-point');
+
         final attribution = await map.attribution.getSettings();
         expect(attribution.enabled, isTrue);
         expect(attribution.clickable, isTrue);
@@ -356,6 +396,7 @@ void main() {
           'nativeFingerPan': true,
           'tabCameraRetention': true,
           'keyboardSelection': true,
+          'longPressWalkingOrigin': true,
           'attributionEnabledAndClickable': true,
         };
         await tester.pumpWidget(const SizedBox.shrink());

@@ -4,6 +4,7 @@ import '../../marketplace_test_support.dart';
 import 'dart:ui' as ui;
 
 import 'package:balamandian/app.dart';
+import 'package:balamandian/domain/models/campus/navigation_fix.dart';
 import 'package:balamandian/ui/core/ui/navigation/app_account_drawer.dart';
 import 'package:balamandian/ui/core/ui/navigation/app_bottom_bar.dart';
 import 'package:balamandian/ui/core/ui/navigation/app_navigation_item.dart';
@@ -99,7 +100,7 @@ void main() {
   ) async {
     final locationService = FakeCampusLocationService();
     final model = CampusMapViewModel(
-      repository: FakeCampusRepository(campusFixture()),
+      repository: FakeCampusRepository(campusFixture(fieldConfirmed: true)),
       location: CampusLocationRepository(locationService),
     );
     addTearDown(() {
@@ -119,8 +120,15 @@ void main() {
     model.directions();
     model.startAtEntrance(model.data!.entrances['demo-west-door']!);
     await tester.runAsync(model.calculate);
-    await model.beginNavigation(simulate: true);
-    model.pauseSimulation();
+    await model.beginNavigation();
+    expect(model.startingNavigation, isTrue);
+    locationService.controller.add(
+      NavigationFix(
+        point: model.data!.nodes['a']!.point,
+        accuracy: 4,
+        time: DateTime.now(),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(AppBottomBar), findsNothing);
     expect(find.byType(BalamandianTopBar), findsNothing);
@@ -133,6 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BalamandianTopBar), findsOneWidget);
     expect(quick('Open quick actions'), findsOneWidget);
+    model.resetSession();
     await tester.pumpWidget(const SizedBox.shrink());
   });
   setUpAll(loadHomeFonts);

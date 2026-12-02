@@ -33,6 +33,7 @@ void main() {
     bool dark = false,
     GlobalKey? boundary,
     bool production = false,
+    bool nativeFallback = false,
     FakeCampusMapAdapter? adapter,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -66,11 +67,15 @@ void main() {
             key: boundary,
             child: CampusMapScreen(
               model: model,
-              surfaceBuilder: (context, top, bottom) => const ColoredBox(
-                key: ValueKey('map-renderer'),
-                color: Color(0xffdfe8e5),
-                child: Center(child: Text('FAKE MAP · rendering boundary')),
-              ),
+              surfaceBuilder: nativeFallback
+                  ? null
+                  : (context, top, bottom) => const ColoredBox(
+                      key: ValueKey('map-renderer'),
+                      color: Color(0xffdfe8e5),
+                      child: Center(
+                        child: Text('FAKE MAP · rendering boundary'),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -78,6 +83,50 @@ void main() {
     );
     await tester.pumpAndSettle();
     return model;
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets(
+      'Production building details fit in ${dark ? 'dark' : 'light'} mode',
+      (tester) async {
+        final boundary = GlobalKey();
+        final model = await pump(
+          tester,
+          dark: dark,
+          production: true,
+          nativeFallback: true,
+          boundary: boundary,
+        );
+        await model.selectBuilding('uob-survey-b09');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Issam Fares Library Learning Center'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('2025 aerial imagery'), findsNothing);
+        expect(find.textContaining('Plan 9'), findsNothing);
+        expect(find.text('Directions'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        if (const bool.fromEnvironment('CAPTURE_UI')) {
+          await tester.runAsync(() async {
+            final layer =
+                boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final image = await layer.toImage(pixelRatio: 2);
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            image.dispose();
+            final file = File(
+              'build/campus-stage-1/screenshots/library-${dark ? 'dark' : 'light'}-flutter.png',
+            );
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes!.buffer.asUint8List());
+          });
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
 
   testWidgets(
@@ -97,10 +146,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CampusRoutePlanner), findsOneWidget);
       expect(model.mode, CampusMapMode.planning);
-      model.startAtEntrance(model.data!.entrances['demo-west-door']!);
-      await tester.runAsync(model.calculate);
+      await tester.tap(find.text('From'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'west');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demo west entrance'));
       await tester.pumpAndSettle();
       expect(model.plannedRoute, isNotNull);
+      expect(model.startDestinationId, 'demo-west');
+      await tester.tap(find.text('To'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'disconnected');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Demo disconnected point'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No connected walking route'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -129,11 +189,20 @@ void main() {
       expect(find.byType(CampusPanel), findsNothing);
       await tester.tap(find.byTooltip('Search campus'));
       await tester.pumpAndSettle();
-      expect(find.byType(CampusCategoryFilters), findsNothing);
-      await tester.tap(find.text('University of Balamand'));
+      expect(find.byType(CampusCategoryFilters), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Main Campus Library');
       await tester.pumpAndSettle();
-      expect(find.text('Directions'), findsNothing);
-      expect(find.text('Walking directions coming soon'), findsOneWidget);
+      final library = find.text('Issam Fares Library Learning Center');
+      expect(library, findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Academic'));
+      await tester.pumpAndSettle();
+      expect(library, findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All places'));
+      await tester.pumpAndSettle();
+      await tester.tap(library);
+      await tester.pumpAndSettle();
+      expect(model.selected?.buildingId, 'uob-survey-b09');
+      expect(find.text('Directions'), findsOneWidget);
       await tester.tap(find.byTooltip('Close map panel'));
       await tester.pumpAndSettle();
       expect(find.byType(CampusPanel), findsNothing);
@@ -142,7 +211,7 @@ void main() {
   );
 
   testWidgets(
-    'Sheet drag and expanded scrolling cooperate without moving the map',
+    'Browsing expansion and compact building details preserve the map',
     (tester) async {
       final adapter = FakeCampusMapAdapter();
       final model = await pump(tester, adapter: adapter);
@@ -167,26 +236,11 @@ void main() {
       await model.select(model.data!.destinations['demo-east']!);
       await tester.pumpAndSettle();
       expect(adapter.focuses, 1);
+      expect(find.byTooltip('Expand map panel'), findsNothing);
+      expect(find.text('Directions'), findsOneWidget);
       model.directions();
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Expand map panel'));
-      await tester.pumpAndSettle();
-      final draggable = tester.widget<DraggableScrollableSheet>(
-        find.byType(DraggableScrollableSheet),
-      );
-      expect(draggable.controller!.size, closeTo(draggable.maxChildSize, .001));
-      await tester.dragFrom(
-        tester.getTopLeft(find.byType(CampusPanelHeader)) +
-            const Offset(40, 32),
-        const Offset(0, -600),
-      );
-      await tester.pumpAndSettle();
-      final scroller = find.descendant(
-        of: find.byType(CampusPanel),
-        matching: find.byType(SingleChildScrollView),
-      );
-      await tester.drag(scroller.first, const Offset(0, -400));
-      await tester.pumpAndSettle();
+      expect(find.text('From'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(adapter.focuses, 1);
       expect(
@@ -244,6 +298,39 @@ void main() {
     );
     final hits = tester.hitTestOnBinding(const Offset(120, 320));
     expect(hits.path.any((entry) => identical(entry.target, renderer)), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('Walking preferences stay available when no route is found', (
+    tester,
+  ) async {
+    final model = await pump(tester);
+    await model.select(model.data!.destinations['demo-east']!);
+    model.directions();
+    model.startAtDestination(model.data!.destinations['demo-island']!);
+    await tester.pumpAndSettle();
+    expect(model.plannedRoute, isNull);
+    expect(model.error, isNotNull);
+
+    await tester.tap(find.byTooltip('Walking preferences'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<bool>, 'Avoid stairs'),
+    );
+    await tester.pumpAndSettle();
+    expect(model.avoidStairs, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('Search distinguishes places with the same catalog name', (
+    tester,
+  ) async {
+    final model = await pump(tester, production: true);
+    model.beginSearch();
+    model.searchFor('ALBA');
+    await tester.pumpAndSettle();
+    expect(find.text('Academic · Plan 3'), findsOneWidget);
+    expect(find.text('Academic · Plan 4'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   for (final config in [

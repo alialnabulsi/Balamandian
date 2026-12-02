@@ -22,8 +22,14 @@ class AssetCampusRepository implements CampusRepository {
       for (final name in CampusDatasetService.files)
         read('$path/$name.geojson'),
     ]);
-    return CampusDatasetService().parse(
-      Map.fromIterables(['campus', ...CampusDatasetService.files], documents),
-    );
+    final data = Map.fromIterables([
+      'campus',
+      ...CampusDatasetService.files,
+    ], documents);
+    if (CampusDatasetService.includesSiteFeatures(documents.first)) {
+      const file = CampusDatasetService.siteFeaturesFile;
+      data[file] = await read('$path/$file.geojson');
+    }
+    return CampusDatasetService().parse(data);
   }
 }

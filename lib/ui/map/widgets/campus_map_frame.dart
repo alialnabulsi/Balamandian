@@ -12,6 +12,7 @@ import 'campus_map_controls.dart';
 import 'campus_search_results.dart';
 import 'campus_context_panel.dart';
 import 'campus_map_notice.dart';
+import 'campus_recent_places.dart';
 
 typedef CampusSurfaceBuilder = Widget Function(
   BuildContext context,
@@ -25,9 +26,11 @@ class CampusMapFrame extends StatefulWidget {
     super.key,
     required this.model,
     required this.surfaceBuilder,
+    required this.showsNativeMap,
   });
   final CampusMapViewModel model;
   final CampusSurfaceBuilder surfaceBuilder;
+  final bool showsNativeMap;
   @override
   State<CampusMapFrame> createState() => _CampusMapFrameState();
 }
@@ -42,6 +45,7 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
     final revision = widget.model.cameraRequest?.revision;
     if (revision == null ||
         revision == _scheduledCamera ||
+        widget.model.mapLoading ||
         !widget.model.mapAttached) {
       return;
     }
@@ -58,7 +62,7 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
-    final search = model.searchSnapshot;
+    final search = model.searching ? model.searchSnapshot : null;
     _frameAfterLayout();
     final media = MediaQuery.of(context);
     final chrome = BottomChromeScope.of(context);
@@ -89,6 +93,12 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
             40 -
             (noticeHeight > 0 ? noticeHeight + 36 : 0) -
             controlsTop;
+        final showControls =
+            model.mapAttached &&
+            !model.mapLoading &&
+            !model.searching &&
+            !model.navigating &&
+            clearHeight >= _controls;
         final cameraBottom = math
             .min(
               box.maxHeight - panelTop - 40,
@@ -99,9 +109,7 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
           if (mounted) {
             model.viewport(
               top: panelTop + 12,
-              right: !model.searching && clearHeight >= _controls
-                  ? _controlWidth + 32
-                  : 24,
+              right: showControls ? _controlWidth + 32 : 24,
               bottom: cameraBottom,
               legalBottom:
                   bottom +
@@ -118,12 +126,7 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
               child: widget.surfaceBuilder(
                 context,
                 panelTop + 12,
-                math
-                    .min(
-                      box.maxHeight - panelTop - 40,
-                      bottom + sheet + noticeHeight + 48,
-                    )
-                    .clamp(0.0, double.infinity),
+                cameraBottom,
               ),
             ),
             Positioned(
@@ -137,10 +140,13 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
                     setState(() => _header = size.height);
                   }
                 },
-                child: CampusMapHeader(model: model),
+                child: CampusMapHeader(
+                  model: model,
+                  showMapLoading: widget.showsNativeMap && model.mapLoading,
+                ),
               ),
             ),
-            if (!model.searching && clearHeight >= _controls)
+            if (showControls)
               Positioned(
                 key: const ValueKey('campus-floating-controls'),
                 top: controlsTop,
@@ -166,7 +172,7 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
                   ),
                 ),
               ),
-            if (model.searching)
+            if (search != null)
               Positioned(
                 key: const ValueKey('campus-search-results'),
                 top: panelTop,
@@ -175,16 +181,22 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
                 bottom: bottom + 44,
                 child: Align(
                   alignment: Alignment.topCenter,
-                  child: CampusSearchResults(
-                    results: search.places,
-                    loading: search.loading,
-                    error: search.error,
-                    onRetry: model.retrySearch,
-                    onSelected: (destination) {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      unawaited(model.select(destination));
-                    },
-                  ),
+                  child:
+                      model.query.trim().isEmpty &&
+                          model.queryCategory == null &&
+                          model.recents.entries.isNotEmpty
+                      ? CampusRecentPlaces(model: model)
+                      : CampusSearchResults(
+                          results: search.places,
+                          placeReference: model.placeReference,
+                          loading: search.loading,
+                          error: search.error,
+                          onRetry: model.retrySearch,
+                          onSelected: (destination) {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            unawaited(model.select(destination));
+                          },
+                        ),
                 ),
               ),
             if (hasSheet)
@@ -216,6 +228,19 @@ class _CampusMapFrameState extends State<CampusMapFrame> {
                     }
                   },
                   child: CampusMapNotice(model: model),
+                ),
+              ),
+            if (model.mode == CampusMapMode.planning &&
+                model.canSimulate &&
+                keyboard == 0)
+              Positioned(
+                right: 16,
+                bottom: bottom + sheet + (notice ? noticeHeight + 46 : 12),
+                child: FloatingActionButton.small(
+                  heroTag: 'campus-outdoor-demo',
+                  tooltip: 'Simulate walk (demo mode)',
+                  onPressed: () => model.beginNavigation(simulate: true),
+                  child: const Icon(Icons.play_arrow_rounded),
                 ),
               ),
           ],

@@ -11,6 +11,18 @@ abstract final class CampusMapTokens {
   static final selection = _hex(StartupTokens.yellow);
   static final start = _hex(StartupTokens.green);
   static const casing = '#FFFFFF';
-  static const building = '#7A9DAE';
+  static const building = '#D5CBBE';
+  static const buildingSelection = '#63A4A9';
   static const simulation = '#9866BB';
+  static const woodland = '#73886D';
+  static const sportsSurface = '#8DA481';
+  static const runningTrack = '#C7A394';
+  static const pavedSurface = '#A49D92';
+  static const walkway = '#AA9D8F';
+  static const gate = '#857159';
+  static const stoneSteps = '#AA9984';
+  static const roadDay = '#DED6C9';
+  static const roadNight = '#58504A';
+  static const greenspaceDay = '#BAC7A9';
+  static const greenspaceNight = '#414F40';
 }

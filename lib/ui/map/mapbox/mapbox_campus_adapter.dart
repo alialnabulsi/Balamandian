@@ -6,13 +6,20 @@ import '../../../domain/models/campus/campus_data.dart';
 import '../../../domain/models/campus/campus_route.dart';
 import '../../../domain/models/campus/geo_point.dart';
 import '../../../domain/models/campus/navigation_fix.dart';
+import '../widgets/campus_map_tokens.dart';
+import 'campus_building_selection.dart';
+import 'campus_cartography.dart';
+import 'campus_environment_models.dart';
 import 'campus_map_adapter.dart';
 import 'campus_style_data.dart';
+import 'campus_site_layers.dart';
 import 'campus_marker_images.dart';
 
 class MapboxCampusAdapter implements CampusMapAdapter {
   MapboxCampusAdapter(this.map, {required this.reducedMotion});
   final mb.MapboxMap map;
+  late final _selection = CampusBuildingSelection(map);
+  late final _environment = CampusEnvironmentModels(map);
   bool Function() reducedMotion;
   CampusData? _data;
   bool _threeDimensional = true;
@@ -50,6 +57,8 @@ class MapboxCampusAdapter implements CampusMapAdapter {
     required bool dark,
   }) async {
     _installed = false;
+    _selection.reset();
+    _environment.reset();
     _data = data;
     await map.setBounds(
       mb.CameraBoundsOptions(
@@ -58,8 +67,8 @@ class MapboxCampusAdapter implements CampusMapAdapter {
           northeast: point(data.cameraBounds.last),
           infiniteBounds: false,
         ),
-        minZoom: 14,
-        maxZoom: 21,
+        minZoom: CampusCartography.minimumZoom,
+        maxZoom: CampusCartography.maximumZoom,
         minPitch: 0,
         maxPitch: 65,
       ),
@@ -69,8 +78,10 @@ class MapboxCampusAdapter implements CampusMapAdapter {
     await map.scaleBar.updateSettings(mb.ScaleBarSettings(enabled: false));
     // Keep required logo and attribution visible in an unobstructed map strip.
     await ornaments();
+    final owned = CampusStyleData.approvedBuildings(data);
     final sources = <String, Json>{
-      'campus-buildings': CampusStyleData.approvedBuildings(data),
+      'campus-buildings': owned,
+      'campus-site': data.siteFeatures,
       'campus-replacements': CampusStyleData.clips(data),
       'campus-destinations': CampusStyleData.destinations(data),
       'campus-boundary': data.boundary,
@@ -87,29 +98,39 @@ class MapboxCampusAdapter implements CampusMapAdapter {
         );
       } else {
         await map.addSource(
-          mb.GeoJsonSource(id: entry.key, data: jsonEncode(entry.value)),
+          mb.GeoJsonSource(
+            id: entry.key,
+            data: jsonEncode(entry.value),
+            attribution: entry.key == 'campus-site' && !data.fixture
+                ? 'University of Balamand GIS Center. Photogrammetry by Ali Ahmad Al Nabulsi and Mohammad Hani Abou Naasse. West gate © OpenStreetMap contributors.'
+                : null,
+          ),
         );
       }
     }
-    // Clip 3D basemap content only. `building` and `fill-extrusion` are NOT
-    // valid clip-layer-types. Models are opt-in; symbols are intentionally kept.
+    // The scoped clip affects Standard building geometry at approved masks.
+    // Additional model and symbol clipping would also catch trees and labels.
     if (!await map.styleLayerExists('campus-clip')) {
       await map.addLayer(
         mb.ClipLayer(
           id: 'campus-clip',
           sourceId: 'campus-replacements',
           clipLayerScope: ['basemap'],
-          clipLayerTypes: ['model'],
         ),
       );
     }
     await CampusMarkerImages.install(map);
-    for (final layer in CampusStyleData.overlayLayers) {
+    for (final layer in [
+      ...CampusSiteLayers.layers,
+      ...CampusStyleData.overlayLayers,
+    ]) {
       if (!await map.styleLayerExists(layer['id'] as String)) {
         await map.addStyleLayer(jsonEncode(layer), null);
       }
     }
     if (debugGraph) await _debug(data);
+    await _environment.install(data.siteFeatures);
+    _selection.install(data.buildings, owned);
     _installed = true;
   }
 
@@ -195,18 +216,30 @@ class MapboxCampusAdapter implements CampusMapAdapter {
   }
 
   @override
-  Future<void> light(bool dark) => map.setStyleImportConfigProperty(
-    'basemap',
-    'lightPreset',
-    dark ? 'night' : 'day',
-  );
+  Future<void> light(bool dark) async {
+    await map.setStyleImportConfigProperties('basemap', {
+      'lightPreset': dark ? 'night' : 'day',
+      'colorBuildings': CampusMapTokens.building,
+      'colorBuildingSelect': CampusMapTokens.buildingSelection,
+      'colorRoads': dark ? CampusMapTokens.roadNight : CampusMapTokens.roadDay,
+      'showPointOfInterestLabels': false,
+      'colorGreenspace': dark
+          ? CampusMapTokens.greenspaceNight
+          : CampusMapTokens.greenspaceDay,
+    });
+    _selection.cameraChanged();
+  }
+
   @override
-  Future<void> route(CampusRoute? route) async {
+  Future<void> route(
+    CampusRoute? route, {
+    List<CampusRoute> alternatives = const [],
+  }) async {
     if (!_installed) return;
     await map.setStyleSourceProperty(
       'campus-route',
       'data',
-      jsonEncode(CampusStyleData.route(route)),
+      jsonEncode(CampusStyleData.route(route, alternatives: alternatives)),
     );
     await map.setStyleSourceProperty(
       'campus-endpoints',
@@ -216,43 +249,41 @@ class MapboxCampusAdapter implements CampusMapAdapter {
   }
 
   @override
-  Future<void> highlight(String? buildingId) async {
-    if (_installed) {
-      await map.setStyleLayerProperty('campus-selected', 'filter', [
-        '==',
-        ['get', 'building_id'],
-        buildingId ?? '',
-      ]);
-    }
+  Future<void> highlight(String? buildingId) => _selection.select(buildingId);
+
+  Future<String?> nativeBuilding(mb.FeaturesetFeature feature) =>
+      _selection.nativeBuilding(feature);
+
+  void selectionCameraChanged() => _selection.cameraChanged();
+
+  Future<void> environmentCameraChanged(mb.CameraState camera) async {
+    if (_installed) await _environment.camera(camera);
   }
+
+  Future<void> refreshBuildingSelection() => _selection.refresh();
 
   @override
   Future<void> selectDestination(String? destinationId) async {
     if (!_installed) return;
-    await map.setStyleLayerProperty('campus-destination-dots', 'icon-image', [
-      'case',
-      [
-        '==',
-        ['get', 'id'],
-        destinationId ?? '',
-      ],
-      'campus-pin-selected',
-      'campus-pin',
-    ]);
-    await map.setStyleLayerProperty('campus-destination-dots', 'icon-size', [
-      'case',
-      [
-        '==',
-        ['get', 'id'],
-        destinationId ?? '',
-      ],
-      1.15,
-      1,
-    ]);
+    await map.setStyleLayerProperty(
+      CampusStyleData.destinationsLayer,
+      'filter',
+      CampusCartography.destinationFilter(destinationId),
+    );
+    await map.setStyleLayerProperty(
+      CampusStyleData.selectedDestinationLayer,
+      'filter',
+      CampusCartography.selectedFilter(destinationId),
+    );
   }
 
   @override
-  Future<void> reload() => map.loadStyleURI(mb.MapboxStyles.STANDARD);
+  Future<void> reload() {
+    _installed = false;
+    _selection.reset();
+    _environment.reset();
+    return map.loadStyleURI(mb.MapboxStyles.STANDARD);
+  }
 
   @override
   Future<void> position(NavigationFix? fix, {required bool simulated}) async {
@@ -295,13 +326,20 @@ class MapboxCampusAdapter implements CampusMapAdapter {
     milliseconds: navigation ? 450 : 650,
   );
   @override
-  Future<void> fit(CampusRoute route) async {
+  Future<void> fit(
+    CampusRoute route, {
+    List<CampusRoute> alternatives = const [],
+  }) async {
     if (route.points.length < 2) {
       await focus(route.end);
       return;
     }
     final camera = await map.cameraForCoordinatesPadding(
-      route.points.map(point).toList(),
+      [
+        ...route.points.map(point),
+        for (final alternative in alternatives)
+          ...alternative.points.map(point),
+      ],
       mb.CameraOptions(
         bearing: (await map.getCameraState()).bearing,
         pitch: (await map.getCameraState()).pitch,
@@ -318,8 +356,8 @@ class MapboxCampusAdapter implements CampusMapAdapter {
   Future<void> overview() => _camera(
     mb.CameraOptions(
       center: point(_data!.center),
-      zoom: 15.6,
-      pitch: _threeDimensional ? 45 : 0,
+      zoom: CampusCartography.overviewZoom,
+      pitch: _threeDimensional ? CampusCartography.overviewPitch : 0,
       bearing: 0,
       padding: padding,
     ),
@@ -329,6 +367,10 @@ class MapboxCampusAdapter implements CampusMapAdapter {
   @override
   Future<void> perspective(bool threeDimensional) async {
     _threeDimensional = threeDimensional;
-    await _camera(mb.CameraOptions(pitch: threeDimensional ? 45 : 0));
+    await _camera(
+      mb.CameraOptions(
+        pitch: threeDimensional ? CampusCartography.overviewPitch : 0,
+      ),
+    );
   }
 }

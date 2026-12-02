@@ -8,6 +8,9 @@ class _PlatformLocation extends GeolocatorPlatform {
   LocationPermission permission = LocationPermission.denied;
   LocationPermission response = LocationPermission.whileInUse;
   int requests = 0;
+  LocationAccuracyStatus accuracy = LocationAccuracyStatus.precise;
+  @override
+  Future<LocationAccuracyStatus> getLocationAccuracy() async => accuracy;
   @override
   Future<bool> isLocationServiceEnabled() async => enabled;
   @override
@@ -48,6 +51,14 @@ void main() {
     platform.enabled = false;
     expect(await service.access(request: true), LocationAccess.disabled);
     expect(platform.requests, 0);
+  });
+  test('Approximate permission is surfaced as a settings action', () async {
+    platform.permission = LocationPermission.whileInUse;
+    platform.accuracy = LocationAccuracyStatus.reduced;
+    expect(
+      await ForegroundCampusLocationService().access(request: true),
+      LocationAccess.approximatePermission,
+    );
   });
   test(
     'Denied runtime request is explicit and foreground grants are accepted',

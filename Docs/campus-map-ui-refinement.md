@@ -149,24 +149,25 @@ flutter analyze --no-pub
 To reproduce the native UI captures with an ignored public Mapbox-token file:
 
 ```powershell
-./tool/verify_campus_map_ui.ps1 -Flutter '<path-to-flutter.bat>' -Adb '<path-to-adb.exe>'
-# Native drag, keyboard selection and the attribution dialog:
-./tool/verify_campus_map_ui.ps1 -Flutter '<path-to-flutter.bat>' -Adb '<path-to-adb.exe>' -Interactions
+./tool/verify_campus_map_ui.ps1 -Flutter '<path-to-flutter.bat>' -Adb '<path-to-adb.exe>' -Device $device -TestPackage $testPackage -VmServiceUri $vmServiceUri
+# Native pan, long press, keyboard selection and attribution:
+./tool/verify_campus_map_ui.ps1 -Flutter '<path-to-flutter.bat>' -Adb '<path-to-adb.exe>' -Device $device -TestPackage $testPackage -VmServiceUri $vmServiceUri -Interactions
 ```
 
-The helper captures the Android display at named integration-test stages and
-writes screenshots/metrics to `build/map-refinement/device/`. It then rebuilds
-`lib/main.dart` and reinstalls the normal APK without clearing app data. Pass
-`-SkipRestore` only when intentionally keeping the integration entry installed.
-Raw build logs stay ignored because Gradle can echo runtime defines.
+Build `integration_test/campus_map_ui_test.dart` with the local Mapbox config and
+a test-only application ID such as `com.example.balamandian.mapqa`. For the
+interaction run, build with `CAMPUS_INTERACTION_SMOKE=true`. Start the test app
+with debugging enabled and use its forwarded VM service URI for `$vmServiceUri`.
+The helper attaches to that instance and captures screenshots and metrics under
+`build/map-refinement/`.
 Keep the device available during the run. The interaction target explicitly
 enables real device pointer events in Flutter's test binding, which otherwise
 drops Android input events. It resets that option before test cleanup.
 
-Native regression command:
+Native regression command for a disposable emulator:
 
 ```powershell
-flutter drive --no-pub --driver=test_driver/campus_map.dart --target=integration_test/campus_map_test.dart -d RZCW807CGEW --dart-define-from-file=config/mapbox.local.json
+flutter drive --keep-app-running --no-pub --driver=test_driver/campus_map.dart --target=integration_test/campus_map_test.dart -d emulator-5554 --dart-define-from-file=config/mapbox.local.json
 ```
 
 ## Limits and remaining manual checks

@@ -7,9 +7,11 @@ class CampusDestinationRow extends StatelessWidget {
     super.key,
     required this.destination,
     required this.onSelected,
+    this.reference,
   });
   final CampusDestination destination;
   final VoidCallback onSelected;
+  final String? reference;
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
@@ -22,7 +24,11 @@ class CampusDestinationRow extends StatelessWidget {
         _ => Icons.location_on_outlined,
       }),
       title: Text(destination.name),
-      subtitle: Text('${destination.code} · ${destination.category}'),
+      subtitle: Text(
+        reference == null
+            ? destination.category
+            : '${destination.category} · $reference',
+      ),
       trailing: const Icon(Icons.chevron_right),
       onTap: onSelected,
     ),

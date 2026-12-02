@@ -750,6 +750,7 @@ class ChatMessageMenu extends StatelessWidget {
       if (message.body.isNotEmpty)
         const CommunityMenuOption('Copy text', Icons.copy_rounded, 'copy'),
       if (!thread.pending &&
+          message.campus == null &&
           message.referenceKind != 'story' &&
           (message.body.isNotEmpty || message.referenceId != null))
         const CommunityMenuOption('Forward', Icons.forward_outlined, 'forward'),

@@ -10,9 +10,10 @@ the Stage 1 feed, stories, posts, privacy, notifications and local demo, plus th
 boundaries for the later stages.
 
 The [campus map report](Docs/campus-map.md) covers the Mapbox integration,
-outdoor routing and navigation foundation, local simulation, configuration and
-verification. The [geographic data contract](assets/maps/campus/README.md) records
-the sourced campus reference, missing GIS data and QGIS preparation requirements.
+configuration and navigation foundation. The [current walking-route report](Docs/campus-stage-2-1.md)
+records campus coverage, preview and demo behavior, and the field-verification
+requirements for live guidance. The [geographic data contract](assets/maps/campus/README.md)
+records the source material and reproducible GIS workflow.
 The [map UI refinement report](Docs/campus-map-ui-refinement.md) covers presentation
 states, measured overlays, Galaxy screenshots and focused verification.
 
@@ -259,7 +260,7 @@ external directions/contact links use `url_launcher`. No marketplace data is
 hardcoded in Dart. See [marketplace implementation](Docs/marketplace.md) for
 architecture, assets, endpoint usage and verification. Profile and the shell's
 shared identity are documented in [profiles](Docs/profile.md); Home search opens
-authenticated member discovery. Map remains a future feature.
+authenticated member discovery.
 
 See [Home Shell implementation notes](Docs/home-shell.md) for the component tree,
 destination behavior, identity handoff, theme decisions and focused checks.

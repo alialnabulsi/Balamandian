@@ -26,7 +26,6 @@ class CampusRouteSummary extends StatelessWidget {
               ? '${(distance / 1000).toStringAsFixed(1)} km'
               : '${distance.round()} m',
         ),
-        Text('Estimated walk', style: Theme.of(context).textTheme.bodySmall),
       ],
     ),
   );

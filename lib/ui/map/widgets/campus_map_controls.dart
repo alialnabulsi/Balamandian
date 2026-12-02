@@ -13,10 +13,10 @@ class CampusMapControls extends StatelessWidget {
     required this.onOverview,
     required this.onLocate,
     required this.onPerspective,
-    this.bearing = 0,
+    required this.bearing,
   });
   final bool threeDimensional;
-  final double bearing;
+  final ValueNotifier<double> bearing;
   final VoidCallback onNorth, onOverview, onLocate, onPerspective;
 
   @override
@@ -31,9 +31,13 @@ class CampusMapControls extends StatelessWidget {
             AppIconButton(
               tooltip: 'Reset north',
               onPressed: onNorth,
-              child: Transform.rotate(
-                angle: -bearing * math.pi / 180,
+              child: ValueListenableBuilder<double>(
+                valueListenable: bearing,
                 child: const Icon(Icons.navigation_outlined),
+                builder: (context, degrees, icon) => Transform.rotate(
+                  angle: -degrees * math.pi / 180,
+                  child: icon,
+                ),
               ),
             ),
             AppIconButton(

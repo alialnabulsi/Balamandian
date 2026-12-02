@@ -16,7 +16,10 @@ abstract class CampusMapAdapter {
     required bool debugGraph,
     required bool dark,
   });
-  Future<void> route(CampusRoute? route);
+  Future<void> route(
+    CampusRoute? route, {
+    List<CampusRoute> alternatives = const [],
+  });
   Future<void> highlight(String? buildingId);
   Future<void> selectDestination(String? destinationId);
   Future<void> reload();
@@ -26,7 +29,10 @@ abstract class CampusMapAdapter {
     double? heading,
     bool navigation = false,
   });
-  Future<void> fit(CampusRoute route);
+  Future<void> fit(
+    CampusRoute route, {
+    List<CampusRoute> alternatives = const [],
+  });
   Future<void> overview();
   Future<void> north();
   Future<void> perspective(bool threeDimensional);

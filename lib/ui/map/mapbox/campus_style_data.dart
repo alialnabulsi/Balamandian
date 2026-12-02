@@ -4,6 +4,7 @@ import '../../../domain/models/campus/campus_data.dart';
 import '../../../domain/models/campus/campus_route.dart';
 import '../../../domain/models/campus/navigation_fix.dart';
 import '../widgets/campus_map_tokens.dart';
+import 'campus_cartography.dart';
 
 /// Source construction is kept inspectable without a native renderer.
 abstract final class CampusStyleData {
@@ -12,11 +13,13 @@ abstract final class CampusStyleData {
         .where((f) => f['properties']['approved'] == true)
         .map((f) => f['properties']['building_id'])
         .toSet();
-    return featureCollection(
-      (data.buildings['features'] as List).cast<Json>().where(
-        (f) => ids.contains(f['properties']['building_id']),
-      ),
-    );
+    return featureCollection([
+      for (final f in (data.buildings['features'] as List).cast<Json>())
+        if (f['properties']['render'] == 'create' ||
+            (f['properties']['render'] != 'preserve' &&
+                ids.contains(f['properties']['building_id'])))
+          {...f, 'id': f['properties']['id']},
+    ]);
   }
 
   static Json clips(CampusData data) {
@@ -34,13 +37,23 @@ abstract final class CampusStyleData {
 
   static Json destinations(CampusData data) => featureCollection(
     data.destinations.values.map(
-      (d) =>
-          pointFeature(d.point, {'id': d.id, 'name': d.name, 'code': d.code}),
+      (d) => pointFeature(d.point, {
+        'id': d.id,
+        'label': CampusCartography.label(d),
+        'priority': data.fixture ? 0 : CampusCartography.priority(d),
+      }),
     ),
   );
-  static Json route(CampusRoute? route) => featureCollection(
-    route == null || route.points.length < 2 ? [] : [lineFeature(route.points)],
-  );
+  static Json route(
+    CampusRoute? route, {
+    List<CampusRoute> alternatives = const [],
+  }) => featureCollection([
+    for (final other in alternatives)
+      if (other.points.length >= 2)
+        lineFeature(other.points, {'alternative': true}),
+    if (route != null && route.points.length >= 2)
+      lineFeature(route.points, {'alternative': false}),
+  ]);
   static Json endpoints(CampusRoute? route) => featureCollection(
     route == null
         ? []
@@ -83,36 +96,46 @@ abstract final class CampusStyleData {
       'type': 'fill-extrusion',
       'source': 'campus-buildings',
       'slot': 'middle',
+      'layout': {'fill-extrusion-edge-radius': .2},
       'paint': {
         'fill-extrusion-height': ['get', 'height'],
         'fill-extrusion-base': ['get', 'base_height'],
         'fill-extrusion-base-alignment': 'terrain',
-        'fill-extrusion-height-alignment': 'terrain',
-        'fill-extrusion-color': CampusMapTokens.building,
+        'fill-extrusion-height-alignment': 'flat',
+        'fill-extrusion-color': buildingColor,
         'fill-extrusion-opacity': 1,
+        'fill-extrusion-cast-shadows': true,
+        'fill-extrusion-vertical-gradient': true,
+        'fill-extrusion-ambient-occlusion-intensity': .25,
+        'fill-extrusion-emissive-strength': [
+          'case',
+          buildingSelected,
+          [
+            'interpolate',
+            ['linear'],
+            ['measure-light', 'brightness'],
+            0,
+            .52,
+            .5,
+            0,
+          ],
+          0,
+        ],
       },
     },
     {
-      'id': 'campus-selected',
-      'type': 'fill-extrusion',
-      'source': 'campus-buildings',
-      'slot': 'middle',
-      'filter': [
-        '==',
-        ['get', 'building_id'],
-        '',
-      ],
+      'id': 'campus-route-alternatives',
+      'type': 'line',
+      'source': 'campus-route',
+      'slot': 'top',
+      'filter': _alternativeRoute,
+      'layout': {'line-cap': 'round', 'line-join': 'round'},
       'paint': {
-        'fill-extrusion-height': [
-          '+',
-          ['get', 'height'],
-          .15,
-        ],
-        'fill-extrusion-base': ['get', 'base_height'],
-        'fill-extrusion-base-alignment': 'terrain',
-        'fill-extrusion-height-alignment': 'terrain',
-        'fill-extrusion-color': CampusMapTokens.selection,
-        'fill-extrusion-opacity': 1,
+        'line-color': CampusMapTokens.route,
+        'line-width': 3,
+        'line-dasharray': [2, 1.5],
+        'line-opacity': .65,
+        'line-emissive-strength': 1,
       },
     },
     {
@@ -120,6 +143,7 @@ abstract final class CampusStyleData {
       'type': 'line',
       'source': 'campus-route',
       'slot': 'top',
+      'filter': ['!', _alternativeRoute],
       'layout': {'line-cap': 'round', 'line-join': 'round'},
       'paint': {
         'line-color': CampusMapTokens.casing,
@@ -132,6 +156,7 @@ abstract final class CampusStyleData {
       'type': 'line',
       'source': 'campus-route',
       'slot': 'top',
+      'filter': ['!', _alternativeRoute],
       'layout': {'line-cap': 'round', 'line-join': 'round'},
       'paint': {
         'line-color': CampusMapTokens.route,
@@ -139,39 +164,8 @@ abstract final class CampusStyleData {
         'line-emissive-strength': 1,
       },
     },
-    {
-      'id': 'campus-destination-dots',
-      'type': 'symbol',
-      'source': 'campus-destinations',
-      'slot': 'top',
-      'layout': {
-        'icon-image': 'campus-pin',
-        'icon-anchor': 'bottom',
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-        'icon-pitch-alignment': 'viewport',
-        'icon-rotation-alignment': 'viewport',
-      },
-      'paint': {'icon-emissive-strength': 1},
-    },
-    {
-      'id': 'campus-destination-labels',
-      'type': 'symbol',
-      'source': 'campus-destinations',
-      'slot': 'top',
-      'layout': {
-        'text-field': ['get', 'name'],
-        'text-size': 12,
-        'text-anchor': 'top',
-        'text-offset': [0, 1.2],
-        'text-max-width': 12,
-      },
-      'paint': {
-        'text-color': CampusMapTokens.destination,
-        'text-halo-color': CampusMapTokens.casing,
-        'text-halo-width': 2,
-      },
-    },
+    _destinations(selected: false),
+    _destinations(selected: true),
     {
       'id': 'campus-route-endpoints',
       'type': 'circle',
@@ -239,5 +233,67 @@ abstract final class CampusStyleData {
         'circle-emissive-strength': 1,
       },
     },
+  ];
+
+  static const _alternativeRoute = [
+    '==',
+    ['get', 'alternative'],
+    true,
+  ];
+
+  static const destinationsLayer = 'campus-destination-dots';
+  static const selectedDestinationLayer = 'campus-destination-selected-pin';
+
+  static Json _destinations({required bool selected}) => {
+    'id': selected ? selectedDestinationLayer : destinationsLayer,
+    'type': 'symbol',
+    'source': 'campus-destinations',
+    'slot': 'top',
+    'filter': selected
+        ? CampusCartography.selectedFilter(null)
+        : CampusCartography.destinationFilter(null),
+    'layout': {
+      if (!selected) 'symbol-sort-key': ['get', 'priority'],
+      'icon-image': selected ? 'campus-pin-selected' : 'campus-pin',
+      'icon-anchor': 'bottom',
+      'icon-size': selected
+          ? .87
+          : CampusCartography.zoomRamp(
+              CampusCartography.minimumZoom,
+              .56,
+              CampusCartography.detailZoom,
+              .68,
+            ),
+      'icon-allow-overlap': selected,
+      'icon-pitch-alignment': 'viewport',
+      'icon-rotation-alignment': 'viewport',
+      'text-field': ['get', 'label'],
+      'text-size': selected ? 13 : 12,
+      'text-anchor': 'top',
+      'text-offset': [0, .35],
+      'text-max-width': 12,
+      'text-allow-overlap': selected,
+      'text-optional': !selected,
+    },
+    'paint': {
+      'icon-emissive-strength': 1,
+      'text-color': CampusMapTokens.destination,
+      'text-halo-color': CampusMapTokens.casing,
+      'text-halo-width': 1.5,
+      'text-emissive-strength': 1,
+    },
+  };
+
+  static const buildingColor = [
+    'case',
+    buildingSelected,
+    CampusMapTokens.buildingSelection,
+    CampusMapTokens.building,
+  ];
+
+  static const buildingSelected = [
+    'boolean',
+    ['feature-state', 'selected'],
+    false,
   ];
 }

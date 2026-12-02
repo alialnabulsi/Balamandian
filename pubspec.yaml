@@ -36,8 +36,25 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/maps/campus/
-    - assets/maps/fixtures/
+    - assets/maps/campus/boundary.geojson
+    - assets/maps/campus/buildings.geojson
+    - assets/maps/campus/campus-canopy.glb
+    - assets/maps/campus/campus-main-gate.glb
+    - assets/maps/campus/campus.json
+    - assets/maps/campus/destinations.geojson
+    - assets/maps/campus/entrances.geojson
+    - assets/maps/campus/pedestrian_edges.geojson
+    - assets/maps/campus/pedestrian_nodes.geojson
+    - assets/maps/campus/replacement_areas.geojson
+    - assets/maps/campus/site_features.geojson
+    - assets/maps/fixtures/boundary.geojson
+    - assets/maps/fixtures/buildings.geojson
+    - assets/maps/fixtures/campus.json
+    - assets/maps/fixtures/destinations.geojson
+    - assets/maps/fixtures/entrances.geojson
+    - assets/maps/fixtures/pedestrian_edges.geojson
+    - assets/maps/fixtures/pedestrian_nodes.geojson
+    - assets/maps/fixtures/replacement_areas.geojson
     - assets/marketplace/images/
     - assets/branding/splash_logo.png
     - assets/branding/campus-pattern.jpg

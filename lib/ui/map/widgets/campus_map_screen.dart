@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -13,9 +11,19 @@ import 'campus_map_loading.dart';
 export 'campus_map_frame.dart' show CampusSurfaceBuilder;
 
 class CampusMapScreen extends StatefulWidget {
-  const CampusMapScreen({super.key, required this.model, this.surfaceBuilder});
+  const CampusMapScreen({
+    super.key,
+    required this.model,
+    this.surfaceBuilder,
+    this.placeId,
+    this.placeRequest,
+    this.openDirections = false,
+  });
   final CampusMapViewModel model;
   final CampusSurfaceBuilder? surfaceBuilder;
+  final String? placeId;
+  final String? placeRequest;
+  final bool openDirections;
   @override
   State<CampusMapScreen> createState() => _CampusMapScreenState();
 }
@@ -27,10 +35,37 @@ class _CampusMapScreenState extends State<CampusMapScreen> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onStateChange: (state) =>
-          widget.model.foreground(state == AppLifecycleState.resumed),
+      onStateChange: (state) => widget.model.foreground(
+        state == AppLifecycleState.resumed ||
+            state == AppLifecycleState.inactive,
+      ),
     );
-    unawaited(widget.model.load());
+    _openPlace();
+  }
+
+  @override
+  void didUpdateWidget(covariant CampusMapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.placeId != widget.placeId ||
+        oldWidget.placeRequest != widget.placeRequest ||
+        oldWidget.openDirections != widget.openDirections) {
+      _openPlace();
+    }
+  }
+
+  void _openPlace() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await widget.model.load();
+      if (!mounted) return;
+      if (widget.placeId case final id?) {
+        await widget.model.openPlace(
+          id,
+          directionsRequested: widget.openDirections,
+          gps: widget.openDirections,
+        );
+      }
+    });
   }
 
   @override
@@ -92,6 +127,7 @@ class _CampusMapScreenState extends State<CampusMapScreen> {
                 )
               : CampusMapFrame(
                   model: model,
+                  showsNativeMap: native,
                   surfaceBuilder:
                       widget.surfaceBuilder ??
                       (context, top, bottom) => native

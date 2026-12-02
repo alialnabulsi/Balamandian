@@ -1,9 +1,10 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:balamandian/data/repositories/campus_location_repository.dart';
 import 'package:balamandian/data/services/campus_dataset_service.dart';
 import 'package:balamandian/domain/models/campus/navigation_fix.dart';
 import 'package:balamandian/domain/models/campus/campus_data.dart';
+import 'package:balamandian/domain/models/campus/geo_point.dart';
 import 'package:balamandian/domain/services/destination_search.dart';
 import 'package:balamandian/ui/map/view_models/campus_map_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,47 +12,69 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../campus_test_support.dart';
 
 void main() {
-  test(
-    'Ending real navigation retains the fix; session reset clears tracking',
-    () async {
-      // Exercise the real provider flow with test coordinates, never production assets.
-      final docs = campusDocuments();
-      final metadata = jsonDecode(docs['campus']!) as Map<String, dynamic>;
-      metadata['fixture'] = false;
-      docs['campus'] = jsonEncode(metadata);
-      final data = CampusDatasetService().parse(docs);
-      final gps = FakeCampusLocationService();
-      final vm = CampusMapViewModel(
-        repository: FakeCampusRepository(data),
-        location: CampusLocationRepository(gps),
+  test('Verified GPS test graph reroutes, arrives, and retains the last fix through stop', () async {
+    final data = campusFixture(fieldConfirmed: true);
+    final gps = FakeCampusLocationService();
+    final vm = CampusMapViewModel(
+      repository: FakeCampusRepository(data),
+      location: CampusLocationRepository(gps),
+    );
+    addTearDown(() {
+      vm.dispose();
+      gps.dispose();
+    });
+    await vm.load();
+    await vm.select(data.destinations['demo-east']!);
+    vm.directions();
+    await vm.locate(asOrigin: true);
+    final fix = NavigationFix(
+      point: data.nodes['a']!.point,
+      accuracy: 3,
+      time: DateTime.now().subtract(const Duration(seconds: 19)),
+    );
+    gps.controller.add(fix);
+    await vm.calculate();
+    await vm.beginNavigation();
+    expect(vm.navigating, isTrue);
+    final original = vm.plannedRoute;
+    final relocated = data.nodes['c']!.point;
+    for (final seconds in [3, 5, 7, 8]) {
+      gps.controller.add(
+        NavigationFix(
+          point: relocated,
+          accuracy: 5,
+          time: fix.time.add(Duration(seconds: seconds)),
+        ),
       );
-      addTearDown(() {
-        vm.dispose();
-        gps.dispose();
-      });
-      await vm.load();
-      await vm.select(data.destinations['demo-east']!);
-      vm.directions();
-      await vm.locate(asOrigin: true);
-      final fix = NavigationFix(
-        point: data.nodes['a']!.point,
-        accuracy: 3,
-        time: DateTime.now(),
+    }
+    await Future<void>.delayed(Duration.zero);
+    final rerouted = vm.plannedRoute!;
+    expect(rerouted, isNot(same(original)));
+    expect(rerouted.start.distanceTo(relocated), lessThan(.05));
+    for (var step = 1; step <= 5; step++) {
+      gps.controller.add(
+        NavigationFix(
+          point: sliceLine(
+            rerouted.points,
+            rerouted.distance * step / 5,
+            rerouted.distance * step / 5,
+          ).first,
+          accuracy: 5,
+          time: fix.time.add(Duration(seconds: 8 + step * 6)),
+        ),
       );
-      gps.controller.add(fix);
-      await vm.calculate();
-      await vm.beginNavigation();
-      expect(vm.navigating, isTrue);
-      vm.endNavigation();
-      expect(vm.fix, same(fix));
-      expect(gps.tracking, isTrue);
-      vm.resetSession();
-      await Future<void>.delayed(Duration.zero);
-      expect(vm.fix, isNull);
-      expect(vm.plannedRoute, isNull);
-      expect(gps.tracking, isFalse);
-    },
-  );
+    }
+    expect(vm.mode, CampusMapMode.arrived);
+    final arrivalFix = vm.fix;
+    vm.endNavigation();
+    expect(vm.fix, same(arrivalFix));
+    expect(gps.tracking, isTrue);
+    vm.resetSession();
+    await Future<void>.delayed(Duration.zero);
+    expect(vm.fix, isNull);
+    expect(vm.plannedRoute, isNull);
+    expect(gps.tracking, isFalse);
+  });
   late FakeCampusRepository repository;
   late FakeCampusLocationService location;
   late CampusMapViewModel model;
@@ -123,6 +146,69 @@ void main() {
       expect(model.mapAttached, isFalse);
     },
   );
+  test('A failed native retry returns to an actionable error', () async {
+    await model.load();
+    final map = FakeCampusMapAdapter();
+    await model.attach(map, dark: false);
+    model.mapFailed();
+    map.fail = true;
+    model.retryMap();
+    await Future<void>.delayed(Duration.zero);
+    expect(model.mapLoading, isFalse);
+    expect(model.mapError, isNotNull);
+
+    map.fail = false;
+    model.retryMap();
+    expect(model.mapRetryRevision, 2);
+    await model.attach(map, dark: false);
+    expect(model.mapError, isNull);
+    expect(model.mapLoading, isFalse);
+  });
+  test(
+    'Session reset cancels planning and clears attached native layers',
+    () async {
+      final map = FakeCampusMapAdapter();
+      await model.load();
+      await model.attach(map, dark: false);
+      await prepare();
+      expect(map.renderedRoute, isNotNull);
+      expect(map.selectedDestination, 'demo-east');
+
+      model.stairs(true);
+      expect(model.calculating, isTrue);
+      model.resetSession();
+      await Future<void>.delayed(Duration.zero);
+      expect(model.calculating, isFalse);
+      expect(map.selectedDestination, isNull);
+      expect(map.renderedRoute, isNull);
+      expect(map.positions, 2);
+    },
+  );
+  test('Recenter requests a fresh fix when the previous fix expires', () async {
+    await model.load();
+    await model.locate();
+    final expired = Completer<void>();
+    model.addListener(() {
+      if (model.locationAccess == LocationAccess.stale &&
+          !expired.isCompleted) {
+        expired.complete();
+      }
+    });
+    location.controller.add(
+      NavigationFix(
+        point: model.data!.center,
+        accuracy: 5,
+        time: DateTime.now().subtract(const Duration(seconds: 19)),
+      ),
+    );
+    await expired.future.timeout(const Duration(seconds: 3));
+    expect(model.locationAccess, LocationAccess.stale);
+
+    await model.recenter();
+    expect(model.locationAccess, LocationAccess.acquiring);
+    expect(location.requests, 2);
+    model.visibility(false);
+  });
   for (final access in [
     LocationAccess.denied,
     LocationAccess.permanentlyDenied,
@@ -157,7 +243,7 @@ void main() {
           time: DateTime.now(),
         ),
       );
-      expect(model.locationAccess, LocationAccess.ready);
+      expect(model.locationAccess, LocationAccess.imprecise);
       expect(model.fix!.accuracy, 65);
       model.foreground(false);
       await Future<void>.delayed(Duration.zero);
@@ -176,6 +262,11 @@ void main() {
     (tester) async {
       await tester.runAsync(prepare);
       await model.beginNavigation(simulate: true);
+      if (!CampusMapViewModel.demoBuild) {
+        expect(model.simulated, isFalse);
+        expect(model.mode, CampusMapMode.planning);
+        return;
+      }
       expect(model.mode, CampusMapMode.navigating);
       expect(model.simulated, isTrue);
       expect(model.navigationFocus.value, isTrue);
@@ -202,7 +293,7 @@ void main() {
       await prepare();
       await model.beginNavigation();
       expect(model.mode, CampusMapMode.planning);
-      expect(model.error, contains('synthetic'));
+      expect(model.error, contains('demo map'));
     },
   );
   test('Disposal during permission request cannot attach a stream', () async {
@@ -310,24 +401,22 @@ void main() {
     },
   );
 
-  test(
-    'Production reference point never opens unavailable directions',
-    () async {
-      final production = CampusDatasetService().parse(
-        campusDocuments(fixture: false),
-      );
-      final vm = CampusMapViewModel(
-        repository: FakeCampusRepository(production),
-        location: CampusLocationRepository(location),
-      );
-      addTearDown(vm.dispose);
-      await vm.load();
-      await vm.select(production.destinations.values.single);
-      expect(vm.directionsAvailable, isFalse);
-      vm.directions();
-      expect(vm.mode, CampusMapMode.selected);
-    },
-  );
+  test('Unmapped places open the planner with honest availability', () async {
+    final production = CampusDatasetService().parse(
+      campusDocuments(fixture: false),
+    );
+    final vm = CampusMapViewModel(
+      repository: FakeCampusRepository(production),
+      location: CampusLocationRepository(location),
+    );
+    addTearDown(vm.dispose);
+    await vm.load();
+    await vm.select(production.destinations['uob-campus']!);
+    expect(vm.directionsAvailable, isFalse);
+    vm.directions();
+    expect(vm.mode, CampusMapMode.planning);
+    expect(vm.error, contains('no mapped walking approach'));
+  });
 
   test('A shared location acquisition can become the planner origin', () async {
     await model.load();
@@ -336,7 +425,7 @@ void main() {
     await pending;
     expect(location.requests, 1);
     expect(model.usingGps, isTrue);
-    expect(model.startLabel, 'Current location');
+    expect(model.startLabel, 'Your location');
   });
 
   test(
