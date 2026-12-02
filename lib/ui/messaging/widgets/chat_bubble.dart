@@ -7,6 +7,7 @@ import '../../../domain/models/messaging.dart';
 import '../../community/widgets/community_media.dart';
 import '../../core/ui/avatars/member_avatar.dart';
 import 'messaging_scope.dart';
+import 'campus_message_card.dart';
 
 class ChatBubble extends StatelessWidget {
   const ChatBubble({
@@ -154,6 +155,13 @@ class ChatBubble extends StatelessWidget {
                               kind: kind,
                               id: message.referenceId,
                               preview: message.referencePreview,
+                            ),
+                          if (message.campus case final campus?)
+                            CampusMessageCard(
+                              content: campus,
+                              threadId: thread.id,
+                              messageId: message.id,
+                              mine: mine,
                             ),
                           if (message.images.isNotEmpty)
                             ChatImageGallery(images: message.images),

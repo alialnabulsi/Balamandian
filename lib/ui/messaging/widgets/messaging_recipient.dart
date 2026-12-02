@@ -14,6 +14,7 @@ import '../../core/ui/feedback/content_state.dart';
 import '../../profile/view_models/member_list_view_model.dart';
 import '../../core/ui/navigation/app_screen_header.dart';
 import 'conversation_photo_picker.dart';
+import 'campus_meeting_fields.dart';
 import 'messaging_inbox.dart';
 import 'messaging_scope.dart';
 
@@ -24,9 +25,15 @@ class MessagingRecipient extends StatefulWidget {
     this.invitation,
     this.post,
     this.forward,
+    this.campusPlace,
+    this.campusPeer,
+    this.campusName,
+    this.meetup = false,
   });
   final bool group;
   final String? invitation, post, forward;
+  final String? campusPlace, campusPeer, campusName;
+  final bool meetup;
   @override
   State<MessagingRecipient> createState() => _MessagingRecipientState();
 }
@@ -51,8 +58,14 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
   double? progress;
   int generation = 0;
   String? operationId, destinationId;
+  PublicUserIdentity? _meetingPeer;
+  List<PublicUserIdentity> _meetingFriends = const [];
+  DateTime? _meetingTime;
   bool get selectMultiple => widget.group || widget.invitation != null;
-  bool get sendingContent => widget.post != null || widget.forward != null;
+  bool get sendingContent =>
+      widget.post != null ||
+      widget.forward != null ||
+      widget.campusPlace != null;
   bool get directPicker => !selectMultiple && !sendingContent;
 
   @override
@@ -63,7 +76,7 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
       repository: scope.profiles,
       kind: MemberListKind.discover,
     );
-    unawaited(members.load(refresh: true));
+    if (!widget.meetup) unawaited(members.load(refresh: true));
     if (!selectMultiple) unawaited(_recent());
   }
 
@@ -73,6 +86,26 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
     setState(() => loadingRecent = true);
     try {
       final query = search.text.trim();
+      if (widget.meetup) {
+        final result = await scope.session.repository.object(
+          'campus/audience',
+          query: {'q': query},
+        );
+        if (mounted && current == generation) {
+          setState(() {
+            _meetingFriends = [
+              for (final row
+                  in (result['members'] as List).cast<CommunityJson>())
+                if (row['mutual'] == true)
+                  PublicUserIdentity.fromJson(row['member']),
+            ];
+            _meetingPeer ??= _meetingFriends
+                .where((friend) => friend.id == widget.campusPeer)
+                .firstOrNull;
+          });
+        }
+        return;
+      }
       final contacts = directPicker && !more ? _connections(query) : null;
       final page = await scope.session.repository.conversations(
         search: query,
@@ -154,6 +187,13 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
           'referenceId': widget.post,
           if (widget.post != null) 'referenceKind': 'post',
           'forwardId': widget.forward,
+          if (widget.campusPlace case final place?)
+            'campus': {
+              'placeId': place,
+              'kind': widget.meetup ? 'meetup' : 'place',
+              if (_meetingTime != null)
+                'time': _meetingTime!.toUtc().toIso8601String(),
+            },
         },
       );
       if (!mounted) return;
@@ -234,6 +274,10 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
             ? 'Send post'
             : widget.forward != null
             ? 'Forward message'
+            : widget.meetup
+            ? 'Meet up on campus'
+            : widget.campusPlace != null
+            ? 'Share campus place'
             : 'New message',
       ),
       body: SafeArea(
@@ -257,7 +301,27 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                       picking: picking,
                       enabled: !busy,
                     ),
-                  if (widget.post != null)
+                  if (widget.campusName case final name?)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.place_outlined),
+                      title: Text(name),
+                      subtitle: Text(
+                        widget.meetup ? 'Meeting point' : 'Campus destination',
+                      ),
+                    ),
+                  if (widget.meetup)
+                    CampusMeetingFields(
+                      note: note,
+                      time: _meetingTime,
+                      enabled: !busy,
+                      onChange: () => operationId = null,
+                      onTime: (time) => setState(() {
+                        _meetingTime = time;
+                        operationId = null;
+                      }),
+                    )
+                  else if (widget.post != null || widget.campusPlace != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: TextField(
@@ -280,13 +344,14 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                         ? 'Find a chat or member'
                         : 'Search members',
                     onChanged: (value) {
-                      members.searchChanged(value);
+                      if (!widget.meetup) members.searchChanged(value);
                       if (!selectMultiple) {
                         debounce?.cancel();
                         generation++;
                         setState(() {
                           recent = [];
                           connections = const [];
+                          _meetingFriends = const [];
                           next = null;
                           loadingRecent = true;
                         });
@@ -317,115 +382,150 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                     ),
                   if (busy || loadingRecent)
                     LinearProgressIndicator(value: progress),
-                  if (!selectMultiple && recent.isNotEmpty) ...[
-                    RecipientSection(
-                      title: directPicker ? 'Recent contacts' : 'Conversations',
-                    ),
-                    for (final thread in recent)
-                      ConversationRow(
-                        thread: thread,
-                        onTap: busy ? null : () => choose(thread: thread.id),
+                  if (widget.meetup) ...[
+                    const RecipientSection(title: 'Choose a mutual friend'),
+                    if (!loadingRecent && _meetingFriends.isEmpty)
+                      const ContentState(
+                        title: 'No matching friends',
+                        message: 'Try another name or username.',
+                        compact: true,
                       ),
-                    if (next != null)
-                      TextButton(
-                        onPressed: () => _recent(more: true),
-                        child: const Text('More conversations'),
-                      ),
-                  ],
-                  if (directPicker) ...[
-                    if (connections.any(
-                      (person) => !recent.any(
-                        (thread) => thread.peer?.id == person.identity.id,
-                      ),
-                    )) ...[
-                      const RecipientSection(title: 'Your connections'),
-                      for (final identity in {
-                        for (final row in connections)
-                          if (!recent.any(
-                            (thread) => thread.peer?.id == row.identity.id,
-                          ))
-                            row.identity.id: row.identity,
-                      }.values)
-                        RecipientRow(
-                          member: identity,
-                          selectable: false,
-                          selected: false,
-                          onTap: busy
-                              ? null
-                              : () => choose(member: identity.id),
-                        ),
-                    ],
-                    const RecipientSection(title: 'University members'),
-                  ] else
-                    const RecipientSection(title: 'Members'),
-                  if ((members.loading || members.searching) &&
-                      (members.items.isEmpty ||
-                          members.search != members.currentSearch))
-                    const MessagingSkeleton(),
-                  if (members.error != null)
-                    ContentState(
-                      title: 'Members unavailable',
-                      message: members.error ?? 'Search for another member.',
-                      onRetry: () => members.load(refresh: true),
-                      compact: true,
-                    ),
-                  if (!members.loading &&
-                      !members.searching &&
-                      members.error == null &&
-                      members.items.isEmpty)
-                    const ContentState(
-                      title: 'No matching members',
-                      message: 'Try a different name or username.',
-                      icon: Icons.person_search_outlined,
-                      compact: true,
-                    ),
-                  if (!members.searching ||
-                      members.search.trim() == members.currentSearch)
-                    for (final row in members.items.where(
-                      (row) =>
-                          !row.isSelf &&
-                          (!directPicker ||
-                              !connections.any(
-                                    (person) =>
-                                        person.identity.id == row.identity.id,
-                                  ) &&
-                                  !recent.any(
-                                    (thread) =>
-                                        thread.peer?.id == row.identity.id,
-                                  )),
-                    ))
+                    for (final friend in _meetingFriends)
                       RecipientRow(
-                        member: row.identity,
-                        selectable: selectMultiple,
-                        selected: selected.containsKey(row.identity.id),
+                        member: friend,
+                        selectable: true,
+                        selected: friend.id == _meetingPeer?.id,
                         onTap: busy
                             ? null
-                            : () {
-                                if (!selectMultiple) {
-                                  unawaited(choose(member: row.identity.id));
-                                  return;
-                                }
-                                setState(() {
-                                  if (selected.containsKey(row.identity.id)) {
-                                    selected.remove(row.identity.id);
-                                  } else if (selected.length < 49) {
-                                    selected[row.identity.id] = row.identity;
-                                  }
-                                });
-                              },
+                            : () => setState(() => _meetingPeer = friend),
                       ),
-                  if (members.hasMore)
-                    TextButton(
-                      onPressed: members.loading ? null : members.load,
-                      child: const Text('More members'),
-                    ),
+                  ] else ...[
+                    if (!selectMultiple && recent.isNotEmpty) ...[
+                      RecipientSection(
+                        title: directPicker
+                            ? 'Recent contacts'
+                            : 'Conversations',
+                      ),
+                      for (final thread in recent)
+                        ConversationRow(
+                          thread: thread,
+                          onTap: busy ? null : () => choose(thread: thread.id),
+                        ),
+                      if (next != null)
+                        TextButton(
+                          onPressed: () => _recent(more: true),
+                          child: const Text('More conversations'),
+                        ),
+                    ],
+                    if (directPicker) ...[
+                      if (connections.any(
+                        (person) => !recent.any(
+                          (thread) => thread.peer?.id == person.identity.id,
+                        ),
+                      )) ...[
+                        const RecipientSection(title: 'Your connections'),
+                        for (final identity in {
+                          for (final row in connections)
+                            if (!recent.any(
+                              (thread) => thread.peer?.id == row.identity.id,
+                            ))
+                              row.identity.id: row.identity,
+                        }.values)
+                          RecipientRow(
+                            member: identity,
+                            selectable: false,
+                            selected: false,
+                            onTap: busy
+                                ? null
+                                : () => choose(member: identity.id),
+                          ),
+                      ],
+                      const RecipientSection(title: 'University members'),
+                    ] else
+                      const RecipientSection(title: 'Members'),
+                    if ((members.loading || members.searching) &&
+                        (members.items.isEmpty ||
+                            members.search != members.currentSearch))
+                      const MessagingSkeleton(),
+                    if (members.error != null)
+                      ContentState(
+                        title: 'Members unavailable',
+                        message: members.error ?? 'Search for another member.',
+                        onRetry: () => members.load(refresh: true),
+                        compact: true,
+                      ),
+                    if (!members.loading &&
+                        !members.searching &&
+                        members.error == null &&
+                        members.items.isEmpty)
+                      const ContentState(
+                        title: 'No matching members',
+                        message: 'Try a different name or username.',
+                        icon: Icons.person_search_outlined,
+                        compact: true,
+                      ),
+                    if (!members.searching ||
+                        members.search.trim() == members.currentSearch)
+                      for (final row in members.items.where(
+                        (row) =>
+                            !row.isSelf &&
+                            (!directPicker ||
+                                !connections.any(
+                                      (person) =>
+                                          person.identity.id == row.identity.id,
+                                    ) &&
+                                    !recent.any(
+                                      (thread) =>
+                                          thread.peer?.id == row.identity.id,
+                                    )),
+                      ))
+                        RecipientRow(
+                          member: row.identity,
+                          selectable: selectMultiple,
+                          selected: selected.containsKey(row.identity.id),
+                          onTap: busy
+                              ? null
+                              : () {
+                                  if (!selectMultiple) {
+                                    unawaited(choose(member: row.identity.id));
+                                    return;
+                                  }
+                                  setState(() {
+                                    if (selected.containsKey(row.identity.id)) {
+                                      selected.remove(row.identity.id);
+                                    } else if (selected.length < 49) {
+                                      selected[row.identity.id] = row.identity;
+                                    }
+                                  });
+                                },
+                        ),
+                    if (members.hasMore)
+                      TextButton(
+                        onPressed: members.loading ? null : members.load,
+                        child: const Text('More members'),
+                      ),
+                  ],
                 ],
               ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: selectMultiple
+      bottomNavigationBar: widget.meetup
+          ? SafeArea(
+              minimum: const EdgeInsets.fromLTRB(16, 5, 16, 10),
+              child: FilledButton(
+                onPressed: busy || _meetingPeer == null
+                    ? null
+                    : () => choose(member: _meetingPeer!.id),
+                child: Text(
+                  _meetingPeer == null
+                      ? 'Send invitation'
+                      : 'Invite ${_meetingPeer!.displayName}',
+                ),
+              ),
+            )
+          : selectMultiple
           ? SafeArea(
               minimum: const EdgeInsets.fromLTRB(16, 5, 16, 10),
               child: FilledButton(

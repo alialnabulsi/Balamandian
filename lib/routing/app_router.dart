@@ -204,6 +204,18 @@ GoRouter createAppRouter({
           builder: (context, state) => const MessagingPrivacy(),
         ),
         GoRoute(
+          path: '/messages/campus/:place',
+          builder: (context, state) => MessagingRecipient(
+            campusPlace: state.pathParameters['place'],
+            campusName: campusMap
+                .data
+                ?.destinations[state.pathParameters['place']]
+                ?.name,
+            meetup: state.uri.queryParameters['meetup'] == '1',
+            campusPeer: state.uri.queryParameters['peer'],
+          ),
+        ),
+        GoRoute(
           path: '/messages/share/:post',
           builder: (context, state) =>
               MessagingRecipient(post: state.pathParameters['post']),
@@ -444,7 +456,13 @@ GoRouter createAppRouter({
                           community: community,
                         )
                       : destination == ShellDestination.map
-                      ? CampusMapScreen(model: campusMap)
+                      ? CampusMapScreen(
+                          model: campusMap,
+                          placeId: state.uri.queryParameters['place'],
+                          placeRequest: state.uri.queryParameters['request'],
+                          openDirections:
+                              state.uri.queryParameters['directions'] == '1',
+                        )
                       : AppFeaturePlaceholder(
                           title: '${destination.label} coming soon',
                           description: switch (destination) {

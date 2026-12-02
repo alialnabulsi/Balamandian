@@ -21,14 +21,19 @@ class CampusRoutePlanner extends StatelessWidget {
           const LinearProgressIndicator(
             semanticsLabel: 'Finding walking route',
           ),
-        if (route case final route?) ...[
+        if (route != null || model.directionsAvailable)
           Row(
             children: [
               Expanded(
-                child: CampusRouteSummary(
-                  distance: route.distance,
-                  seconds: route.duration.inSeconds,
-                ),
+                child: route == null
+                    ? Text(
+                        'Walking preferences',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      )
+                    : CampusRouteSummary(
+                        distance: route.distance,
+                        seconds: route.duration.inSeconds,
+                      ),
               ),
               PopupMenuButton<bool>(
                 tooltip: 'Walking preferences',
@@ -54,6 +59,7 @@ class CampusRoutePlanner extends StatelessWidget {
               ),
             ],
           ),
+        if (route != null) ...[
           if (model.routeOptions.length > 1) CampusRouteChoices(model: model),
           if (route.provisional)
             Text(

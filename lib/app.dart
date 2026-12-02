@@ -68,6 +68,7 @@ import 'data/repositories/campus_repository.dart';
 import 'data/repositories/campus_location_repository.dart';
 import 'data/services/campus_location_service.dart';
 import 'ui/map/view_models/campus_map_view_model.dart';
+import 'ui/map/view_models/campus_friends_view_model.dart';
 import 'ui/ai_assistant/view_models/ai_assistant_view_model.dart';
 import 'ui/ai_assistant/widgets/ai_assistant_screen.dart';
 
@@ -171,6 +172,12 @@ class _MainAppState extends State<MainApp> {
               const bool.fromEnvironment('CAMPUS_MAP_FIXTURES'),
         ),
         location: CampusLocationRepository(ForegroundCampusLocationService()),
+        friends: _messagingRepository == null
+            ? null
+            : CampusFriendsViewModel(
+                _messagingRepository,
+                loadAvatar: _profileRepository.avatar,
+              ),
         debugGraph:
             kDebugMode && const bool.fromEnvironment('CAMPUS_MAP_DEBUG_GRAPH'),
       );
@@ -469,6 +476,7 @@ class _MainAppState extends State<MainApp> {
       unawaited(_noteFiles.clear());
     }
     _campusSessionId = user?.id;
+    _campusMap.bindAccount(user?.id);
     _profileRepository.bindSession(user?.id, user);
     _messaging?.activate(user?.id, _communityVisible);
     _calling?.activate(user?.id, _communityVisible);

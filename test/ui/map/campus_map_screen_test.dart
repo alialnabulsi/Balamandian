@@ -300,6 +300,39 @@ void main() {
     expect(hits.path.any((entry) => identical(entry.target, renderer)), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('Walking preferences stay available when no route is found', (
+    tester,
+  ) async {
+    final model = await pump(tester);
+    await model.select(model.data!.destinations['demo-east']!);
+    model.directions();
+    model.startAtDestination(model.data!.destinations['demo-island']!);
+    await tester.pumpAndSettle();
+    expect(model.plannedRoute, isNull);
+    expect(model.error, isNotNull);
+
+    await tester.tap(find.byTooltip('Walking preferences'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<bool>, 'Avoid stairs'),
+    );
+    await tester.pumpAndSettle();
+    expect(model.avoidStairs, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('Search distinguishes places with the same catalog name', (
+    tester,
+  ) async {
+    final model = await pump(tester, production: true);
+    model.beginSearch();
+    model.searchFor('ALBA');
+    await tester.pumpAndSettle();
+    expect(find.text('Academic · Plan 3'), findsOneWidget);
+    expect(find.text('Academic · Plan 4'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   for (final config in [
     (const Size(320, 640), 2.0),
     (const Size(640, 320), 1.0),

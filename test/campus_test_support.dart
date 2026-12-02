@@ -131,7 +131,9 @@ class FakeCampusMapAdapter implements CampusMapAdapter {
   }
 
   @override
-  Future<void> reload() async {}
+  Future<void> reload() async {
+    if (fail) throw StateError('native renderer unavailable');
+  }
 
   @override
   Future<void> position(NavigationFix? fix, {required bool simulated}) async {

@@ -58,8 +58,11 @@ class CampusPlannerEndpoints extends StatelessWidget {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) =>
-          CampusEndpointPicker(origin: origin, search: model.routePlaces),
+      builder: (_) => CampusEndpointPicker(
+        origin: origin,
+        search: model.routePlaces,
+        placeReference: model.placeReference,
+      ),
     );
     if (!context.mounted ||
         choice == null ||

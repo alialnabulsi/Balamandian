@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:balamandian/data/repositories/campus_location_repository.dart';
 import 'package:balamandian/data/services/campus_dataset_service.dart';
 import 'package:balamandian/domain/models/campus/navigation_fix.dart';
@@ -144,6 +146,69 @@ void main() {
       expect(model.mapAttached, isFalse);
     },
   );
+  test('A failed native retry returns to an actionable error', () async {
+    await model.load();
+    final map = FakeCampusMapAdapter();
+    await model.attach(map, dark: false);
+    model.mapFailed();
+    map.fail = true;
+    model.retryMap();
+    await Future<void>.delayed(Duration.zero);
+    expect(model.mapLoading, isFalse);
+    expect(model.mapError, isNotNull);
+
+    map.fail = false;
+    model.retryMap();
+    expect(model.mapRetryRevision, 2);
+    await model.attach(map, dark: false);
+    expect(model.mapError, isNull);
+    expect(model.mapLoading, isFalse);
+  });
+  test(
+    'Session reset cancels planning and clears attached native layers',
+    () async {
+      final map = FakeCampusMapAdapter();
+      await model.load();
+      await model.attach(map, dark: false);
+      await prepare();
+      expect(map.renderedRoute, isNotNull);
+      expect(map.selectedDestination, 'demo-east');
+
+      model.stairs(true);
+      expect(model.calculating, isTrue);
+      model.resetSession();
+      await Future<void>.delayed(Duration.zero);
+      expect(model.calculating, isFalse);
+      expect(map.selectedDestination, isNull);
+      expect(map.renderedRoute, isNull);
+      expect(map.positions, 2);
+    },
+  );
+  test('Recenter requests a fresh fix when the previous fix expires', () async {
+    await model.load();
+    await model.locate();
+    final expired = Completer<void>();
+    model.addListener(() {
+      if (model.locationAccess == LocationAccess.stale &&
+          !expired.isCompleted) {
+        expired.complete();
+      }
+    });
+    location.controller.add(
+      NavigationFix(
+        point: model.data!.center,
+        accuracy: 5,
+        time: DateTime.now().subtract(const Duration(seconds: 19)),
+      ),
+    );
+    await expired.future.timeout(const Duration(seconds: 3));
+    expect(model.locationAccess, LocationAccess.stale);
+
+    await model.recenter();
+    expect(model.locationAccess, LocationAccess.acquiring);
+    expect(location.requests, 2);
+    model.visibility(false);
+  });
   for (final access in [
     LocationAccess.denied,
     LocationAccess.permanentlyDenied,

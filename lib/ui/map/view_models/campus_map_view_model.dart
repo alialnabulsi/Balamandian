@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/campus_repository.dart';
 import '../../../data/repositories/campus_location_repository.dart';
 import '../../../data/services/route_simulation_service.dart';
+import '../../../data/services/campus_history_store.dart';
 import '../../../domain/models/campus/campus_data.dart';
 import '../../../domain/models/campus/campus_route.dart';
 import '../../../domain/models/campus/geo_point.dart';
@@ -14,6 +15,8 @@ import '../../../domain/services/campus_routing_service.dart';
 import '../../../domain/services/destination_search.dart';
 import '../../../domain/services/navigation_progress.dart';
 import '../mapbox/campus_map_adapter.dart';
+import 'campus_friends_view_model.dart';
+import 'campus_recents.dart';
 
 enum CampusMapMode { explore, search, selected, planning, navigating, arrived }
 
@@ -46,13 +49,20 @@ class CampusMapViewModel extends ChangeNotifier {
     this.routing = const CampusRoutingService(),
     this.search = const DestinationSearch(),
     this.debugGraph = false,
-  });
+    CampusHistoryStore historyStore = const CampusHistoryStore(),
+    this.friends,
+  }) : recents = CampusRecents(historyStore) {
+    recents.addListener(_notify);
+  }
   final CampusRepository repository;
   final CampusLocationRepository location;
   final CampusRoutingService routing;
   final DestinationSearch search;
   final bool debugGraph;
+  final CampusRecents recents;
+  final CampusFriendsViewModel? friends;
   final navigationFocus = ValueNotifier<bool>(false);
+  final cameraBearing = ValueNotifier<double>(0);
   CampusData? data;
   CampusMapAdapter? _map;
   CampusMapMode mode = CampusMapMode.explore;
@@ -68,7 +78,6 @@ class CampusMapViewModel extends ChangeNotifier {
       _dark = false;
   String? error, mapError, queryCategory, startDestinationId, entranceId;
   String query = '';
-  double cameraBearing = 0;
   bool get searching => mode == CampusMapMode.search;
   CampusMapMode _beforeSearch = CampusMapMode.explore;
   bool campusSheetDismissed = false;
@@ -128,6 +137,16 @@ class CampusMapViewModel extends ChangeNotifier {
 
   List<CampusDestination> routePlaces(String query) =>
       search.search(data?.destinations.values ?? const [], query);
+
+  String? placeReference(CampusDestination destination) {
+    final sameName = data?.destinations.values.any(
+      (place) => place.id != destination.id && place.name == destination.name,
+    );
+    return sameName == true && destination.code.isNotEmpty
+        ? destination.code
+        : null;
+  }
+
   CampusSearchSnapshot get searchSnapshot {
     if (loading) return const CampusSearchSnapshot(loading: true);
     if (data == null) {
@@ -173,7 +192,39 @@ class CampusMapViewModel extends ChangeNotifier {
   void _notify() {
     if (_disposed) return;
     if (navigationFocus.value != focused) navigationFocus.value = focused;
+    friends?.activity(
+      data: data,
+      fix: !simulated && locationAccess == LocationAccess.ready
+          ? _preciseFix
+          : null,
+      active: _visible && _foreground,
+    );
     notifyListeners();
+  }
+
+  void bindAccount(String? account) {
+    recents.bind(account);
+    friends?.bind(account);
+  }
+
+  Future<void> openPlace(
+    String placeId, {
+    bool directionsRequested = false,
+    String? from,
+    bool gps = false,
+  }) async {
+    await load();
+    if (_disposed || data?.destinations[placeId] == null) return;
+    if (mode == CampusMapMode.planning || navigating) closeSelection();
+    await select(data!.destinations[placeId]!);
+    if (_disposed || !directionsRequested) return;
+    directions();
+    if (!directionsAvailable) return;
+    if (from case final id? when data!.destinations.containsKey(id)) {
+      startAtDestination(data!.destinations[id]!);
+    } else if (gps) {
+      await locate(asOrigin: true);
+    }
   }
 
   Future<void> load() async {
@@ -264,17 +315,14 @@ class CampusMapViewModel extends ChangeNotifier {
   }
 
   void mapFailed() {
-    if (mapError != null || _disposed) return;
-    mapLoading = false;
-    mapError = 'Map imagery unavailable. Check your connection.';
-    _notify();
+    _failMap('Map imagery unavailable. Check your connection.');
   }
 
-  void mapReady() {
-    if (mapError == null) {
-      mapLoading = false;
-      _notify();
-    }
+  void _failMap(String message) {
+    if (_disposed || (mapError != null && !mapLoading)) return;
+    mapLoading = false;
+    mapError = message;
+    _notify();
   }
 
   void retryMap() {
@@ -294,8 +342,7 @@ class CampusMapViewModel extends ChangeNotifier {
         await action();
       } on Object {
         if (!_disposed && target == _map) {
-          mapError = 'The map could not update. Try again.';
-          _notify();
+          _failMap('The map could not update. Try again.');
         }
       }
     });
@@ -348,6 +395,7 @@ class CampusMapViewModel extends ChangeNotifier {
     follow = false;
     calculating = false;
     selected = destination;
+    recents.record((place: destination.id, from: null, gps: false));
     entranceId = null;
     plannedRoute = null;
     routeOptions = const [];
@@ -407,6 +455,8 @@ class CampusMapViewModel extends ChangeNotifier {
 
   void chooseRoute(CampusRoute route) {
     if (mode != CampusMapMode.planning || !routeOptions.contains(route)) return;
+    startingNavigation = false;
+    confirmCurrentOrigin = false;
     plannedRoute = route;
     cameraRequest = CampusCameraRequest(++_cameraRevision, route: route);
     if (_map case final map?) {
@@ -546,6 +596,13 @@ class CampusMapViewModel extends ChangeNotifier {
       final route = options.first;
       routeOptions = options;
       plannedRoute = route;
+      if (startDestinationId != null || usingGps) {
+        recents.record((
+          place: selected!.id,
+          from: startDestinationId,
+          gps: usingGps,
+        ));
+      }
       cameraRequest = CampusCameraRequest(++_cameraRevision, route: route);
       if (_map case final map?) {
         await _render(() async {
@@ -621,11 +678,14 @@ class CampusMapViewModel extends ChangeNotifier {
     _wantsLocation = true;
     final generation = ++_locationGeneration;
     _acquisition?.cancel();
+    _fixExpiry?.cancel();
     locationAccess = LocationAccess.acquiring;
     _notify();
-    await _gpsSubscription?.cancel();
-    _gpsSubscription = null;
     try {
+      final previous = _gpsSubscription;
+      _gpsSubscription = null;
+      await previous?.cancel();
+      if (_disposed || generation != _locationGeneration) return;
       final access = await location.access(request: request);
       if (_disposed ||
           generation != _locationGeneration ||
@@ -636,16 +696,23 @@ class CampusMapViewModel extends ChangeNotifier {
       locationAccess = access;
       if (access == LocationAccess.ready) {
         locationAccess = LocationAccess.acquiring;
+        void unavailable() {
+          if (_disposed || generation != _locationGeneration) return;
+          _acquisition?.cancel();
+          _fixExpiry?.cancel();
+          locationAccess = LocationAccess.unavailable;
+          startingNavigation = false;
+          unawaited(_gpsSubscription?.cancel());
+          _gpsSubscription = null;
+          _notify();
+        }
+
         _gpsSubscription = location.fixes.listen(
-          _onGps,
-          onError: (Object _) {
-            if (_disposed || generation != _locationGeneration) return;
-            locationAccess = LocationAccess.unavailable;
-            startingNavigation = false;
-            _notify();
-            unawaited(_gpsSubscription?.cancel());
-            _gpsSubscription = null;
+          (value) {
+            if (generation == _locationGeneration) _onGps(value);
           },
+          onError: (Object _) => unavailable(),
+          onDone: unavailable,
         );
       }
       if (locationAccess == LocationAccess.acquiring) {
@@ -669,6 +736,14 @@ class CampusMapViewModel extends ChangeNotifier {
       }
     } finally {
       _requestingLocation = false;
+      if (!_disposed &&
+          generation != _locationGeneration &&
+          _wantsLocation &&
+          _visible &&
+          _foreground &&
+          !simulated) {
+        unawaited(locate(request: false));
+      }
     }
     if (locationAccess != LocationAccess.acquiring &&
         locationAccess != LocationAccess.ready &&
@@ -746,7 +821,6 @@ class CampusMapViewModel extends ChangeNotifier {
 
   Future<void> beginNavigation({bool simulate = false}) async {
     if (mode != CampusMapMode.planning || calculating) return;
-    final generation = _routeGeneration;
     final route = plannedRoute;
     if (route == null || route.points.length < 2) {
       error = 'Choose a walking route with some distance to navigate.';
@@ -773,24 +847,21 @@ class CampusMapViewModel extends ChangeNotifier {
       return;
     }
     if (!canSimulate) return;
+    ++_locationGeneration;
+    _acquisition?.cancel();
     _fixExpiry?.cancel();
+    unawaited(_gpsSubscription?.cancel());
+    _gpsSubscription = null;
+    locationAccess = LocationAccess.idle;
     error = null;
-    progress = NavigationProgress(plannedRoute!);
+    progress = NavigationProgress(route);
     _lastRerouteAttempt = null;
     follow = true;
     mode = CampusMapMode.navigating;
     if (_map case final map?) {
-      unawaited(_render(() => map.route(plannedRoute)));
+      unawaited(_render(() => map.route(route)));
     }
-    ++_locationGeneration;
-    await _gpsSubscription?.cancel();
-    if (_disposed ||
-        generation != _routeGeneration ||
-        mode != CampusMapMode.navigating) {
-      return;
-    }
-    _gpsSubscription = null;
-    _simulation = RouteSimulationService(plannedRoute!);
+    _simulation = RouteSimulationService(route);
     _simulationSubscription = _simulation!.fixes.listen((value) {
       if (_disposed) return;
       fix = value;
@@ -812,7 +883,7 @@ class CampusMapViewModel extends ChangeNotifier {
       _notify();
     });
     _simulation!.advance(Duration.zero);
-    _simulation!.resume();
+    if (_visible && _foreground) _simulation!.resume();
     _notify();
   }
 
@@ -949,9 +1020,8 @@ class CampusMapViewModel extends ChangeNotifier {
   }
 
   void cameraChanged(double bearing) {
-    if ((bearing - cameraBearing).abs() < 1) return;
-    cameraBearing = bearing;
-    _notify();
+    if (_disposed || (bearing - cameraBearing.value).abs() < 1) return;
+    cameraBearing.value = bearing;
   }
 
   /// Clear in-memory location/route state when the authenticated account leaves.
@@ -959,7 +1029,6 @@ class CampusMapViewModel extends ChangeNotifier {
     _lastRerouteAttempt = null;
     _wantsLocation = false;
     ++_locationGeneration;
-    ++_routeGeneration;
     _acquisition?.cancel();
     _fixExpiry?.cancel();
     unawaited(_gpsSubscription?.cancel());
@@ -969,15 +1038,10 @@ class CampusMapViewModel extends ChangeNotifier {
     unawaited(_simulationSubscription?.cancel());
     _simulationSubscription = null;
     fix = null;
-    progress = null;
-    plannedRoute = null;
-    routeOptions = const [];
     selected = null;
     origin = null;
     usingGps = false;
-    startingNavigation = false;
-    confirmCurrentOrigin = false;
-    _lastPreviewPosition = null;
+    follow = true;
     startDestinationId = null;
     entranceId = null;
     startLabel = 'Choose a starting point';
@@ -986,22 +1050,30 @@ class CampusMapViewModel extends ChangeNotifier {
     query = '';
     queryCategory = null;
     campusSheetDismissed = false;
-    _cancelCamera();
-    error = null;
-    _notify();
+    _invalidateRoute();
+    if (_map case final map?) {
+      unawaited(
+        _render(() async {
+          await map.position(null, simulated: false);
+          await map.highlight(null);
+          await map.selectDestination(null);
+        }),
+      );
+    }
   }
 
   Future<void> recenter() async {
     follow = true;
-    if (fix == null) {
+    final current = simulated ? fix : _preciseFix;
+    if (current == null) {
       await locate();
       return;
     }
     if (_map case final map?) {
       await _render(
         () => map.focus(
-          fix!.point,
-          heading: fix!.heading,
+          current.point,
+          heading: current.heading,
           navigation: navigating,
         ),
       );
@@ -1156,6 +1228,9 @@ class CampusMapViewModel extends ChangeNotifier {
     unawaited(_simulationSubscription?.cancel());
     _simulation?.dispose();
     navigationFocus.dispose();
+    cameraBearing.dispose();
+    recents.dispose();
+    friends?.dispose();
     super.dispose();
   }
 }

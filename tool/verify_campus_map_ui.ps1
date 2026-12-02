@@ -1,13 +1,20 @@
 ﻿param(
   [string]$Flutter = 'flutter',
   [string]$Adb = 'adb',
-  [string]$Device = 'RZCW807CGEW',
-  [string]$Defines = 'config/mapbox.local.json',
-  [switch]$Interactions,
-  [switch]$SkipRestore
+  [Parameter(Mandatory)][string]$Device,
+  [Parameter(Mandatory)][string]$TestPackage,
+  [Parameter(Mandatory)][uri]$VmServiceUri,
+  [switch]$Interactions
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TestPackage -notmatch '^com\.example\.balamandian\.[\w.]+$') {
+  throw 'Use an isolated Balamandian test application ID.'
+}
+$packagePath = & $Adb -s $Device shell pm path $TestPackage
+if ($LASTEXITCODE -ne 0 -or $packagePath -notmatch '^package:') {
+  throw 'The isolated test package must already be installed.'
+}
 $workspace = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 Set-Location -LiteralPath $workspace
 $output = Join-Path $workspace $(if ($Interactions) { 'build/map-refinement/device-final' } else { 'build/map-refinement/device' })
@@ -23,14 +30,15 @@ function Invoke-FlutterCheck {
   return $LASTEXITCODE
 }
 # Capture the real display: SDK snapshots exclude Flutter and legal ornaments.
-$capture = Start-Job -ArgumentList $log, $output, $Adb, $Device -ScriptBlock {
-  param($logPath, $outputPath, $adbCommand, $serial)
+$capture = Start-Job -ArgumentList $log, $output, $Adb, $Device, $TestPackage -ScriptBlock {
+  param($logPath, $outputPath, $adbCommand, $serial, $packageName)
   $captured = @{}
   $nativePan = $false
+  $nativeLongPress = $false
   $nativeAttribution = $false
   function Test-MapForeground {
     $focus = & $adbCommand -s $serial shell dumpsys window | Select-String 'mCurrentFocus'
-    return [bool]($focus -match 'com\.example\.balamandian')
+    return [bool]($focus -match ('\s' + [regex]::Escape($packageName) + '/'))
   }
   $deadline = (Get-Date).AddMinutes(8)
   while ((Get-Date) -lt $deadline) {
@@ -41,6 +49,14 @@ $capture = Start-Job -ArgumentList $log, $output, $Adb, $Device -ScriptBlock {
         if (Test-MapForeground) {
           & $adbCommand -s $serial shell input swipe @coordinates 500
           $nativePan = $true
+        }
+      }
+      if (-not $nativeLongPress -and $line -match 'MAP_UI_NATIVE_LONG_PRESS (\d+) (\d+)') {
+        $x = $Matches[1]
+        $y = $Matches[2]
+        if (Test-MapForeground) {
+          & $adbCommand -s $serial shell input swipe $x $y $x $y 850
+          $nativeLongPress = $true
         }
       }
       if (-not $nativeAttribution -and $line -match 'MAP_UI_NATIVE_ATTRIBUTION (\d+) (\d+)') {
@@ -73,26 +89,13 @@ $capture = Start-Job -ArgumentList $log, $output, $Adb, $Device -ScriptBlock {
 $nativeExit = 1
 try {
   $driver = if ($Interactions) { 'test_driver/campus_map_interaction.dart' } else { 'test_driver/campus_map_ui.dart' }
-  $driveArguments = @('drive', '--no-pub', "--driver=$driver", '--target=integration_test/campus_map_ui_test.dart', '-d', $Device, "--dart-define-from-file=$Defines")
-  if ($Interactions) { $driveArguments += '--dart-define=CAMPUS_INTERACTION_SMOKE=true' }
+  $driveArguments = @('drive', '--no-pub', '--keep-app-running', "--use-existing-app=$VmServiceUri", "--driver=$driver", '--target=integration_test/campus_map_ui_test.dart', '-d', $Device)
   $nativeExit = Invoke-FlutterCheck -FlutterArguments $driveArguments -LogPath $log
 } finally {
   $capture | Wait-Job -Timeout 5 | Out-Null
   if ($capture.State -eq 'Running') { Stop-Job -Job $capture }
   Receive-Job -Job $capture
   Remove-Job -Job $capture
-  if (-not $SkipRestore) {
-    $restoreLog = Join-Path $workspace 'build/map-refinement/restore.log'
-    $restoreExit = Invoke-FlutterCheck -FlutterArguments @('build', 'apk', '--no-pub', '--debug', '--target=lib/main.dart', '--target-platform=android-arm64', "--dart-define-from-file=$Defines") -LogPath $restoreLog
-    if ($restoreExit -eq 0) {
-      $ErrorActionPreference = 'Continue'
-      & $Adb -s $Device install -r build/app/outputs/flutter-apk/app-debug.apk
-      & $Adb -s $Device shell am start -n com.example.balamandian/.MainActivity
-      $ErrorActionPreference = 'Stop'
-    } else {
-      Write-Warning 'Normal app build failed; see build/map-refinement/restore.log.'
-    }
-  }
 }
 if ($nativeExit -ne 0) { throw 'Native UI verification failed; see build/map-refinement/ui-native.log.' }
 Write-Output "Native UI verification passed. Screenshots and metrics: $output."

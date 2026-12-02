@@ -2,13 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../view_models/campus_map_view_model.dart';
 import 'campus_category_filters.dart';
+import 'campus_friends_sheet.dart';
 import 'campus_search_bar.dart';
 import 'campus_next_instruction.dart';
 import 'campus_planner_endpoints.dart';
 
 class CampusMapHeader extends StatelessWidget {
-  const CampusMapHeader({super.key, required this.model});
+  const CampusMapHeader({
+    super.key,
+    required this.model,
+    required this.showMapLoading,
+  });
   final CampusMapViewModel model;
+  final bool showMapLoading;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -19,12 +25,24 @@ class CampusMapHeader extends StatelessWidget {
       else if (model.navigating)
         CampusNextInstruction(model: model)
       else
-        CampusSearchBar(
-          query: model.searching ? model.query : '',
-          searching: model.searching,
-          onChanged: model.searchFor,
-          onFocus: model.beginSearch,
-          onCancel: model.cancelSearch,
+        Row(
+          children: [
+            Expanded(
+              child: CampusSearchBar(
+                query: model.searching ? model.query : '',
+                searching: model.searching,
+                onChanged: model.searchFor,
+                onFocus: model.beginSearch,
+                onCancel: model.cancelSearch,
+              ),
+            ),
+            if (!model.searching &&
+                model.friends != null &&
+                model.data?.fixture == false) ...[
+              const SizedBox(width: 8),
+              CampusFriendsControl(map: model),
+            ],
+          ],
         ),
       if (model.searching && model.categories.length > 1) ...[
         const SizedBox(height: 4),
@@ -47,7 +65,7 @@ class CampusMapHeader extends StatelessWidget {
             ),
           ),
         ),
-      if (model.mapAttached && model.mapLoading && model.mapError == null)
+      if (showMapLoading)
         const Padding(
           padding: EdgeInsets.only(top: 6),
           child: LinearProgressIndicator(

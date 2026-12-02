@@ -57,6 +57,7 @@ class CampusContextPanel extends StatelessWidget {
           if (selected)
             CampusDestinationSheet(
               destination: model.selected!,
+              shareable: model.data?.fixture == false,
               onDirections: () => model.directions(requestLocation: true),
             )
           else

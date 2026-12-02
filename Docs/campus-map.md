@@ -340,11 +340,16 @@ Reproducible final APK command:
 flutter build apk --debug --target=lib/main.dart --target-platform=android-arm64 --dart-define-from-file=config/mapbox.local.json
 ```
 
-Reproducible native test command:
+Reproducible native test command for a disposable emulator:
 
 ```powershell
-flutter drive --driver=test_driver/campus_map.dart --target=integration_test/campus_map_test.dart -d RZCW807CGEW --dart-define-from-file=config/mapbox.local.json
+flutter drive --keep-app-running --driver=test_driver/campus_map.dart --target=integration_test/campus_map_test.dart -d emulator-5554 --dart-define-from-file=config/mapbox.local.json
 ```
+
+Flutter Drive uninstalls the package it identified at startup during default
+cleanup. On a device that contains a normal installation, use a separately
+built APK with a verified test-only application ID and attach to its VM service
+with `--use-existing-app` and `--keep-app-running`.
 
 The test entry bypasses authentication only inside the dedicated integration
 target, leaves saved sessions unchanged, and releases the existing native splash.

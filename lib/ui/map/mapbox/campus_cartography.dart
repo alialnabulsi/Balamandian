@@ -74,6 +74,7 @@ abstract final class CampusCartography {
       _labels[destination.id] ?? destination.name;
 
   static const _labels = {
+    'uob-campus': 'University of\nBalamand',
     'uob-survey-b00-place': 'Theology Institute',
     'uob-survey-b04-place': 'ALBA · 4',
     'uob-survey-b09-place': 'Issam Fares Library',

@@ -73,6 +73,8 @@ class Conversation {
     if (row == null) return 'Start the conversation';
     if (row['systemEvent'] case final String event) return event;
     final content = switch (row) {
+      {'campusKind': 'place'} => 'Shared a campus place',
+      {'campusKind': 'meetup'} => 'Campus meetup invitation',
       {'referenceKind': 'post'} => 'Shared a campus post',
       {'referenceKind': 'story'} => 'Replied to a story',
       {'section': 'announcement', 'text': final String value}
@@ -106,6 +108,9 @@ class ChatMessage {
       referenceKind = json['referenceKind'] as String?,
       referenceId = json['referenceId'] as String?,
       referencePreview = json['referencePreview'] as CommunityJson?,
+      campus = json['campus'] == null
+          ? null
+          : CampusMessageContent(json['campus'] as CommunityJson),
       announcement = json['section'] == 'announcement',
       reply = json['reply'] as CommunityJson?,
       images = (json['images'] as List)
@@ -123,11 +128,27 @@ class ChatMessage {
   final bool delivered, read;
   final CommunityJson? reply;
   final CommunityJson? referencePreview;
+  final CampusMessageContent? campus;
   final bool announcement;
   final List<CommunityImage> images;
   final List<CommunityJson> reactions;
   bool get withinEditWindow =>
       DateTime.now().difference(at) <= const Duration(minutes: 15);
+}
+
+class CampusMessageContent {
+  CampusMessageContent(CommunityJson json)
+    : placeId = json['placeId'] as String,
+      name = json['name'] as String,
+      category = json['category'] as String,
+      meetup = json['kind'] == 'meetup',
+      state = json['state'] as String?,
+      time = DateTime.tryParse(json['time'] as String? ?? '')?.toLocal();
+
+  final String placeId, name, category;
+  final bool meetup;
+  final String? state;
+  final DateTime? time;
 }
 
 class ChatHistory {

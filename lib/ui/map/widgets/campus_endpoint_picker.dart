@@ -15,10 +15,12 @@ class CampusEndpointPicker extends StatefulWidget {
     super.key,
     required this.origin,
     required this.search,
+    required this.placeReference,
   });
 
   final bool origin;
   final List<CampusDestination> Function(String) search;
+  final String? Function(CampusDestination) placeReference;
 
   @override
   State<CampusEndpointPicker> createState() => _CampusEndpointPickerState();
@@ -81,6 +83,7 @@ class _CampusEndpointPickerState extends State<CampusEndpointPicker> {
                     for (final place in places)
                       CampusDestinationRow(
                         destination: place,
+                        reference: widget.placeReference(place),
                         onSelected: () => Navigator.pop<CampusEndpointChoice>(
                           context,
                           (action: CampusEndpointAction.place, place: place),

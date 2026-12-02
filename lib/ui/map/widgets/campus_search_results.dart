@@ -10,12 +10,14 @@ class CampusSearchResults extends StatelessWidget {
     super.key,
     required this.results,
     required this.onSelected,
+    required this.placeReference,
     this.loading = false,
     this.error,
     this.onRetry,
   });
   final List<CampusDestination> results;
   final ValueChanged<CampusDestination> onSelected;
+  final String? Function(CampusDestination) placeReference;
   final bool loading;
   final String? error;
   final VoidCallback? onRetry;
@@ -52,6 +54,7 @@ class CampusSearchResults extends StatelessWidget {
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, i) => CampusDestinationRow(
               destination: results[i],
+              reference: placeReference(results[i]),
               onSelected: () => onSelected(results[i]),
             ),
           ),
