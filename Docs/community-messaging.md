@@ -1,10 +1,10 @@
 # Community & Messaging
 
-Stage 1 establishes the social feed, stories, content creation, community privacy and durable activity notifications. The Flutter and API changes live on `feature/community-messaging`, based on client `2813517` and API `5062ef2`.
+Community provides the social feed, stories, content creation, privacy controls and durable in-app activity.
 
-Stage 2 adds direct chats and private groups to the same branches. The accepted Stage 1 commits are `13a532e` on Flutter and `3d2a73b` on the API. [Stage 2 implementation and verification](community-stage-2-report.md) · [Messaging API](../../Balamandian-API/docs/messaging.md)
+Stage 2 adds direct chats and private groups to the same branches. The accepted Stage 1 commits are `13a532e` on Flutter and `3d2a73b` on the API. [Messaging API](https://github.com/alialnabulsi/Balamandian-API/blob/dev/docs/messaging.md)
 
-Stage 3 adds official university channels and course-linked study rooms to the same conversation engine. The accepted Stage 2 commits are `3c826a9` (Flutter) and `3a28d49` (API). [Academic spaces and operator setup](../../Balamandian-API/docs/academic-spaces.md)
+Stage 3 adds official university channels and course-linked study rooms to the same conversation engine. The accepted Stage 2 commits are `3c826a9` (Flutter) and `3a28d49` (API). [Academic spaces and operator setup](https://github.com/alialnabulsi/Balamandian-API/blob/dev/docs/academic-spaces.md)
 
 | Stage | Product scope | Foundation and boundaries |
 | --- | --- | --- |
@@ -28,13 +28,11 @@ For development, keep the existing `dev-config.json` and default API port 3000. 
 - Study tools organize resources, notes, questions and sessions. Rooms support pinned resources and notes, accepted answers, and opt-in in-app session reminders. Files have protected previews and an Android download or share action.
 - The SIS service supplies the department and course catalog. Run `npm run academic:sync` after migrating and after catalog updates. The isolated demo seeds fictional channels and study rooms without SIS access. Stage 4 can authorize calls through `allowsAudio`, active membership, block checks and consent. Official channels are excluded by the conversation kind.
 
-The Stage 3 Android review includes six native light and dark captures of discovery, announcements, course selection, a PDF preview and a resolved question. [Desktop screenshot ZIP](../../../community-stage-3-final-screenshots.zip)
-
 ## Stage 4 voice and release readiness
 
-Direct chats, private groups and study rooms can carry audio-only calls. Members choose to answer or join. The client uses WebRTC for real audio and the existing authenticated API for call state and signaling. Calls can be minimized and include audio routing, participant indicators and durable history. Incoming ringing requires the app in the foreground. [Voice calling setup](../../Balamandian-API/docs/voice-calls.md)
+Direct chats, private groups and study rooms can carry audio-only calls. Members choose to answer or join. The client uses WebRTC for real audio and the existing authenticated API for call state and signaling. Calls can be minimized and include audio routing, participant indicators and durable history. Incoming ringing requires the app in the foreground. [Voice calling setup](https://github.com/alialnabulsi/Balamandian-API/blob/dev/docs/voice-calls.md)
 
-Apply `0011_voice_calls.sql` through `npm run db:migrate` and continue with the existing API port 3000 and Flutter `dev-config.json`. Keep the private R2 reader configured for previously uploaded R2 objects even when new uploads use PostgreSQL. [Media and release configuration](../../Balamandian-API/docs/community.md)
+Apply `0011_voice_calls.sql` through `npm run db:migrate` and continue with the existing API port 3000 and Flutter `dev-config.json`. Keep the private R2 reader configured for previously uploaded R2 objects even when new uploads use PostgreSQL. [Media and release configuration](https://github.com/alialnabulsi/Balamandian-API/blob/dev/docs/community.md)
 
 Android uses the release keystore configured in the ignored `android/key.properties`. Verified HTTPS App Links still need a controlled host and an association file for the final package and signing certificate. The installed custom-scheme fallback retains the existing authenticated post lookup. [Android release setup](https://docs.flutter.dev/deployment/android) · [App Links setup](https://docs.flutter.dev/cookbook/navigation/set-up-app-links)
 
@@ -53,10 +51,8 @@ The `CommunityRepository` owns session-bound API access and read invalidation. F
 
 For the regular backend use the existing ignored `.env`, configure a loopback PostgreSQL 18 connection and existing SIS/email integration, then run `npm run db:migrate` and `npm start`. Leave `COMMUNITY_MEDIA_DRIVER=postgres` for credential-free local media, or use the private R2 setup in the API contract. The default Flutter debug origin is `http://10.0.2.2:3000`. For a USB device use `adb reverse tcp:3000 tcp:3000` and `--dart-define=API_BASE_URL=http://127.0.0.1:3000`.
 
-For a standalone demo with fictional data, use a local database role that can create an isolated database. Configure the API `.env` with development PostgreSQL credentials, set `COMMUNITY_DEMO=1` in the API shell, run `npm run build`, then start `node --env-file=.env test/demo/community-demo.js`. It creates or reuses its marked `balamandian_community_demo` database, binds only to loopback port `3101`, and seeds illustrated community content from client assets. It uses fictional login fixtures and leaves the normal API entry point and development accounts separate. Start Flutter with `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3101`. The fictional accounts are `demo.aya`, `demo.rami`, `demo.nour`, `demo.mira`, `demo.sami` and `demo.lina`. Their fixture password is `Campus-demo-2026`. Aya starts with an illustrated feed, an active story, saved content, activity history and pending follow requests.
+For a standalone demo with fictional data, use a local database role that can create an isolated database. Configure the API `.env` with development PostgreSQL credentials, set `COMMUNITY_DEMO=1` in the API shell, run `npm run build`, then start `node --env-file=.env test/demo/community-demo.js`. It creates or reuses its marked `balamandian_community_demo` database, binds only to loopback port `3101`, and seeds illustrated community content from client assets. It uses fictional login fixtures and leaves the normal API entry point and development accounts separate. Start Flutter with `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3101`. The local fixture defines the synthetic credentials. The featured account starts with an illustrated feed, an active story, saved content, activity history and pending follow requests.
 
 For verified Android App Links, choose an HTTPS domain you control. Set Gradle property `communityLinksHost` to its host and Flutter `COMMUNITY_LINK_ORIGIN` to its HTTPS origin. Serve `/.well-known/assetlinks.json` with the final application ID and signing certificate SHA-256 fingerprint. Configure `/posts/{uuid}` on that domain to guide browser users to the app without displaying private content. The packaged fallback is `balamandian://post/posts/{uuid}`. The API always rechecks authorization. Domain association and final signing require deployment configuration. [Flutter App Links setup](https://docs.flutter.dev/cookbook/navigation/set-up-app-links)
 
 Run `flutter analyze --no-pub` and `flutter test --no-pub`. The tests generate light and dark widget captures under `build/community-verification/`. The local API tests and the retained integration workflow are described in `Balamandian-API/docs/community.md`.
-
-See the [Stage 1 implementation and verification report](community-stage-1-report.md) for results, remaining configuration and the Stage 2 handoff.

@@ -303,7 +303,7 @@ blue/gold hierarchy, stationary illustrated canvas and stronger async feedback.
 ### Global artwork and future-feature usage
 
 The real original image embedded as image0_2592_411 in
-assets/UI Refrences/01 · Home.svg is extracted unchanged to
+Docs/design/home-design-reference.svg is extracted unchanged to
 assets/branding/campus-pattern.jpg (360 × 778; 33,562 bytes). It includes the
 original olive branches, caps, crests, books and campus illustrations. The former
 approximate CustomPainter tile is removed.

@@ -35,10 +35,7 @@ Flutter uses ProfileApiService and its existing authenticated session boundary.
 GET `/api/v1/profile/me/academics` reads the private app cache; explicit Import
 uses POST `/api/v1/profile/me/academics/sync`. The app backend retrieves owned
 grade records through authenticated SIS-API HTTP endpoints only and caches the
-validated result privately. Direct SIS database access is prohibited. The required
-academic endpoints are proposed in Balamandian-API/docs/sis-tools-contract.md and
-await Ali's confirmation and implementation; missing endpoints preserve existing
-cache/manual entries. SIS infrastructure is unchanged by this client correction.
+validated result privately. SIS-API implements the read-only academic endpoints. Missing or unavailable data preserves existing cache and manual entries. [SIS academic endpoints](https://github.com/alialnabulsi/SIS-API/blob/main/docs/academic-endpoints.md).
 
 Imported values are explicitly calculated from completed/failed numeric SIS
 grades using the existing calculator policy. They are not presented as stored
@@ -50,4 +47,4 @@ cumulative total is used without double counting. No publication time is invente
 Private profile display reads cached data only. Import fields are disabled while
 pending. Account changes, reset, logout and navigation invalidate late imports.
 The supported contract and source limitations are documented in the backend
-[academic integration](../../Balamandian-API/docs/academics.md).
+[academic integration](https://github.com/alialnabulsi/Balamandian-API/blob/dev/docs/academics.md).
