@@ -2,6 +2,8 @@ import '../../core/themes/app_tokens.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/profile_repository.dart';
 import '../../../data/repositories/scheduler_repository.dart';
@@ -138,7 +140,9 @@ class _SchedulerScreenState extends State<SchedulerScreen> {
                 ToolAccessPanel(session: session, title: 'Schedule')
               else ...[
                 if (model.loading || model.busy)
-                  const LinearProgressIndicator(),
+                  InlineProgress(
+                    model.busy ? 'Saving schedule…' : 'Loading schedule…',
+                  ),
                 if (model.error != null)
                   ContentState(
                     title: 'Schedule unavailable',

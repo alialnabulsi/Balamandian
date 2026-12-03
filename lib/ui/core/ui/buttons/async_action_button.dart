@@ -12,12 +12,14 @@ class AsyncActionButton extends StatelessWidget {
     this.runningLabel,
     this.outlined = false,
     this.style,
+    this.progress,
   });
   final String label;
   final String? runningLabel;
   final VoidCallback? onPressed;
   final bool running, outlined;
   final ButtonStyle? style;
+  final double? progress;
   @override
   Widget build(BuildContext context) {
     final caption = runningLabel ?? label;
@@ -30,7 +32,7 @@ class AsyncActionButton extends StatelessWidget {
           SizedBox.square(
             dimension: 16,
             child: running
-                ? const CircularProgressIndicator(strokeWidth: 2)
+                ? CircularProgressIndicator(strokeWidth: 2, value: progress)
                 : const SizedBox(),
           ),
           const SizedBox(width: 8),

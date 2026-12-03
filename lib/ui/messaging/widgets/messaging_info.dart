@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
 import '../../community/view_models/community_composer_model.dart';
@@ -229,7 +230,7 @@ class _ConversationInfoState extends State<ConversationInfo> {
                       text: error.toString(),
                       icon: Icons.error_outline,
                     ),
-                  if (busy) const LinearProgressIndicator(),
+                  if (busy) const InlineProgress('Updating conversation…'),
                   if (value.invited)
                     ListTile(
                       leading: const Icon(Icons.flag_outlined),
@@ -690,7 +691,7 @@ class _GroupPermissionsState extends State<GroupPermissions> {
                               setState(() => selections[key] = selection),
                   ),
               ],
-              if (busy) LinearProgressIndicator(value: progress),
+              if (busy) InlineProgress('Saving conversation…', value: progress),
               const SizedBox(height: 14),
               FilledButton(
                 onPressed: busy ? null : () => _save(value),

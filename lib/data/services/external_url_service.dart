@@ -11,7 +11,15 @@ class PlatformExternalUrlService implements ExternalUrlService {
     if (!((uri.scheme == 'https' &&
             uri.host.isNotEmpty &&
             uri.userInfo.isEmpty) ||
-        uri.scheme == 'tel')) {
+        uri.scheme == 'tel' ||
+        (uri.scheme == 'mailto' &&
+            !uri.hasAuthority &&
+            !uri.hasQuery &&
+            !uri.hasFragment &&
+            RegExp(
+              r'^[a-z0-9._+-]+@balamand\.edu\.lb$',
+              caseSensitive: false,
+            ).hasMatch(uri.path)))) {
       return false;
     }
     try {

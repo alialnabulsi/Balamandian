@@ -151,7 +151,7 @@ class AiPendingAnswer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        if (run.connected && run.provisional.isNotEmpty)
+        if (run.provisional.isNotEmpty)
           AiMarkdown(body: run.provisional, provisional: true),
         Semantics(
           liveRegion: true,

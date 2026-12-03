@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/notes_repository.dart';
 import '../../../data/services/note_draft_store.dart';
 import '../../../domain/models/note_models.dart';
@@ -229,8 +230,8 @@ class _NotesBrowserScreenState extends State<NotesBrowserScreen> {
                           onOpen: _model.enter,
                         ),
                         if (_model.loading || _model.busy)
-                          const LinearProgressIndicator(
-                            semanticsLabel: 'Loading notes',
+                          InlineProgress(
+                            _model.busy ? 'Updating notes…' : 'Loading notes…',
                           ),
                         if (_model.error case final error?) ...[
                           FormMessage(error),

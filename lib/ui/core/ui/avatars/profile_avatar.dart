@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../../domain/models/profile_models.dart';
 import '../../themes/app_tokens.dart';
 import 'member_avatar.dart';
 
-/// The border frames identity; it does not imply stories or unread content.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({
     super.key,
@@ -14,16 +14,34 @@ class ProfileAvatar extends StatelessWidget {
     required this.loadAvatar,
     this.size = AppTokens.avatarLarge,
     this.onEdit,
+    this.onStory,
+    this.storyUnseen,
     this.showEditIndicator = true,
   });
   final PublicUserIdentity identity;
   final Future<Uint8List> Function(String) loadAvatar;
   final double size;
   final VoidCallback? onEdit;
+  final VoidCallback? onStory;
+  final bool? storyUnseen;
   final bool showEditIndicator;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final preview = identity.avatarPath == null
+        ? null
+        : () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  AvatarPreview(identity: identity, loadAvatar: loadAvatar),
+            ),
+          );
+    final ring = switch (storyUnseen) {
+      true => scheme.primary,
+      false => scheme.outline,
+      null => scheme.primary.withValues(alpha: .22),
+    };
+    final action = onStory ?? preview ?? onEdit;
     return SizedBox.square(
       dimension: size + 8,
       child: Stack(
@@ -32,29 +50,35 @@ class ProfileAvatar extends StatelessWidget {
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: scheme.primary.withValues(alpha: .22)),
+              border: Border.all(
+                color: ring,
+                width: storyUnseen == null ? 1 : 2,
+              ),
             ),
             child: Semantics(
               image: true,
-              button: identity.avatarPath != null || onEdit != null,
-              label:
-                  '${identity.displayName} profile picture${identity.avatarPath == null ? '' : '. Open photo'}',
+              button: action != null,
+              label: '${identity.displayName} profile picture',
+              hint: onStory != null
+                  ? (preview != null
+                        ? 'Open story. Long press to open photo.'
+                        : 'Open story.')
+                  : (preview != null ? 'Open photo.' : null),
+              customSemanticsActions: {
+                if (onStory != null && preview != null)
+                  const CustomSemanticsAction(label: 'Open profile photo'):
+                      preview,
+              },
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: identity.avatarPath == null
-                    ? onEdit
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => AvatarPreview(
-                            identity: identity,
-                            loadAvatar: loadAvatar,
-                          ),
-                        ),
-                      ),
-                child: MemberAvatar(
-                  identity: identity,
-                  loadAvatar: loadAvatar,
-                  size: size,
+                onTap: action,
+                onLongPress: preview,
+                child: ExcludeSemantics(
+                  child: MemberAvatar(
+                    identity: identity,
+                    loadAvatar: loadAvatar,
+                    size: size,
+                  ),
                 ),
               ),
             ),

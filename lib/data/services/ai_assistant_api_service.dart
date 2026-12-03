@@ -205,7 +205,7 @@ Stream<AiStreamEvent> parseAiEvents(Stream<List<int>> bytes) async* {
         AiGeneration(
           active,
           status,
-          event == 'done' ? json['body'] as String : null,
+          event == 'done' ? json['body'] as String : json['body'] as String?,
           event == 'done' ? aiCitations(json) : const [],
           json['code'] as String?,
         ),

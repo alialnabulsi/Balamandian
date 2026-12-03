@@ -117,7 +117,32 @@ class ChatMessage {
           .cast<CommunityJson>()
           .map(CommunityImage.fromJson)
           .toList(),
-      reactions = (json['reactions'] as List).cast<CommunityJson>();
+      reactions = (json['reactions'] as List).cast<CommunityJson>(),
+      pending = false;
+
+  ChatMessage.outgoing({
+    required this.id,
+    required this.body,
+    required this.senderId,
+    required this.at,
+    required this.announcement,
+    this.seq = -1,
+  }) : pending = seq == -1,
+       sender = null,
+       systemEvent = null,
+       referenceId = null,
+       referenceKind = null,
+       referencePreview = null,
+       campus = null,
+       reply = null,
+       images = const [],
+       reactions = const [],
+       edited = false,
+       deleted = false,
+       delivered = false,
+       read = false,
+       pinned = false,
+       forwarded = false;
 
   final String id, body;
   final String? senderId, systemEvent, referenceId, referenceKind;
@@ -125,7 +150,7 @@ class ChatMessage {
   final DateTime at;
   final int seq;
   final bool edited, deleted, forwarded, pinned;
-  final bool delivered, read;
+  final bool delivered, read, pending;
   final CommunityJson? reply;
   final CommunityJson? referencePreview;
   final CampusMessageContent? campus;

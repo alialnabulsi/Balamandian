@@ -255,9 +255,7 @@ class _AppShellState extends State<AppShell> {
                                 ShellDestination.ai => 'AI Assistant',
                                 _ => 'Academic tools',
                               },
-                              icon: destination == ShellDestination.ai
-                                  ? Icons.chat_bubble_outline_rounded
-                                  : destination.icon,
+                              icon: destination.icon,
                               onSelected: () => _select(destination),
                             ),
                         ],

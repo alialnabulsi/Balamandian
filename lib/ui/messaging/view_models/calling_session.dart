@@ -25,6 +25,7 @@ class CallingSession extends ChangeNotifier {
   String _cursor = '0';
   String? problem, notice;
   bool minimized = false, muted = false, busy = false, reconnecting = false;
+  bool speaker = false;
   bool _visible = false,
       _disposed = false,
       _restartPending = false,
@@ -34,6 +35,9 @@ class CallingSession extends ChangeNotifier {
   Timer? _next, _meter;
   Completer<void>? _cancel;
   List<dynamic>? _servers;
+  (String?, bool)? _lastCues;
+  bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   bool get prepared => _media.prepared;
   bool get connected => _media.connected.isNotEmpty;
@@ -123,7 +127,7 @@ class CallingSession extends ChangeNotifier {
           _restartPending = false;
           localConnectedAt = null;
           minimized = false;
-          if (next.incoming) {
+          if (next.incoming && !_android) {
             unawaited(
               SystemSound.play(SystemSoundType.alert).catchError((Object _) {}),
             );
@@ -135,6 +139,7 @@ class CallingSession extends ChangeNotifier {
             .cast<CommunityJson>()
             .map(VoicePeer.new)
             .toList();
+        _syncCues();
         if (next.joined && prepared) {
           _servers ??=
               (await repository.object('calls/${next.id}/ice'))['servers']
@@ -188,6 +193,8 @@ class CallingSession extends ChangeNotifier {
         false;
     _restarts = 0;
     localConnectedAt = _lastSnapshot = null;
+    speaker = false;
+    _syncCues();
     _media.mute(false);
     _meter?.cancel();
     _meter = null;
@@ -433,10 +440,63 @@ class CallingSession extends ChangeNotifier {
     } else {
       await Helper.selectAudioOutput(id);
     }
+    if (_android) {
+      speaker =
+          await _audioChannel.invokeMethod<bool>('speakerEnabled') == true;
+      _publish();
+    }
+  }
+
+  Future<void> toggleSpeaker() async {
+    final value = call;
+    if (value?.joined != true || !prepared) return;
+    final enabled = !speaker;
+    if (_android) {
+      speaker =
+          await _audioChannel.invokeMethod<bool>('speaker', {
+            'enabled': enabled,
+          }) ==
+          true;
+    } else {
+      await Helper.setSpeakerphoneOn(enabled);
+      speaker = enabled;
+    }
+    if (call?.id != value?.id) speaker = false;
+    _publish();
+  }
+
+  void _syncCues() {
+    if (!_android) return;
+    final current = call;
+    final ringing = _visible && !busy && !reconnecting && !connected
+        ? current?.incoming == true
+              ? 'incoming'
+              : current?.callerId == user &&
+                    peers.any((p) => p.state == 'invited') &&
+                    !peers.any((p) => p.state == 'joined')
+              ? 'outgoing'
+              : null
+        : null;
+    final proximity =
+        _visible && current?.joined == true && connected && prepared;
+    final next = (ringing, proximity);
+    if (_lastCues == next) return;
+    _lastCues = next;
+    unawaited(
+      _audioChannel
+          .invokeMethod<void>('callCues', {
+            'ringing': ringing,
+            'proximity': proximity,
+          })
+          .catchError((Object _) {}),
+    );
   }
 
   void _publish() {
-    if (!_disposed) notifyListeners();
+    if (!_disposed) {
+      _syncCues();
+      notifyListeners();
+    }
   }
 
   @override

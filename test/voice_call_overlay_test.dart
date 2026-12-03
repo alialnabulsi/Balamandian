@@ -116,7 +116,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final output = find.byTooltip('Audio output');
+      final output = find.byTooltip('Audio devices');
       final control = tester.getCenter(output);
       expect(control.dy, greaterThan(450));
       await captureRefinement(tester, boundary, 'calls/group');
@@ -125,10 +125,11 @@ void main() {
       expect(tester.getCenter(output), control);
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       expect(find.text('Earpiece'), findsOneWidget);
-      expect(find.text('Speaker'), findsOneWidget);
+      final speaker = find.widgetWithText(ListTile, 'Speaker');
+      expect(speaker, findsOneWidget);
       expect(find.byIcon(Icons.bluetooth_audio_rounded), findsNothing);
       await captureRefinement(tester, boundary, 'calls/audio-output');
-      await tester.tap(find.text('Speaker'));
+      await tester.tap(speaker);
       await tester.pumpAndSettle();
       expect(calls.selectedRoute, 'speaker');
       await tester.tap(output);
@@ -139,7 +140,7 @@ void main() {
             .selected,
         isTrue,
       );
-      Navigator.pop(tester.element(find.text('Speaker')));
+      Navigator.pop(tester.element(speaker));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Invite'));
       await tester.pumpAndSettle();

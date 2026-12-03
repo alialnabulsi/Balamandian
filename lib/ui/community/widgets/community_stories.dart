@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/profile_models.dart';
+import '../../core/ui/avatars/profile_avatar.dart';
 import '../../core/ui/navigation/app_motion.dart';
 import 'community_actions.dart';
 import 'community_author.dart';
@@ -39,10 +40,14 @@ class CommunityProfileStories extends StatefulWidget {
     required this.repository,
     required this.author,
     required this.loadAvatar,
+    required this.size,
+    this.onEdit,
   });
   final CommunityRepository repository;
   final PublicUserIdentity author;
   final CommunityAvatarLoader loadAvatar;
+  final double size;
+  final VoidCallback? onEdit;
   @override
   State<CommunityProfileStories> createState() =>
       _CommunityProfileStoriesState();
@@ -57,10 +62,25 @@ class _CommunityProfileStoriesState extends State<CommunityProfileStories> {
     widget.repository.addListener(_reload);
   }
 
-  void _load() =>
-      _stories = widget.repository.stories(author: widget.author.id);
+  void _load() {
+    _stories = widget.repository.stories(author: widget.author.id);
+  }
+
   void _reload() {
     if (mounted) setState(_load);
+  }
+
+  @override
+  void didUpdateWidget(covariant CommunityProfileStories oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository) {
+      oldWidget.repository.removeListener(_reload);
+      widget.repository.addListener(_reload);
+    }
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.author.id != widget.author.id) {
+      _load();
+    }
   }
 
   @override
@@ -71,42 +91,37 @@ class _CommunityProfileStoriesState extends State<CommunityProfileStories> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<CommunityEntry>>(
-    key: ValueKey(_stories),
     future: _stories,
     builder: (context, snapshot) {
       final active =
-          snapshot.data
+          (snapshot.connectionState == ConnectionState.done
+                  ? snapshot.data
+                  : null)
               ?.where(
                 (entry) => entry.expiresAt?.isAfter(DateTime.now()) == true,
               )
               .toList() ??
           [];
-      if (active.isEmpty) return const SizedBox.shrink();
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          icon: Icon(
-            active.any((entry) => !entry.seen)
-                ? Icons.auto_awesome
-                : Icons.play_circle_outline,
-          ),
-          label: Text(
-            active.length == 1
-                ? 'View story'
-                : 'View stories (${active.length})',
-          ),
-          onPressed: () async {
-            await _presentStory(
-              context,
-              CommunityStoryViewer(
-                repository: widget.repository,
-                entries: active,
-                loadAvatar: widget.loadAvatar,
-              ),
-            );
-            _reload();
-          },
-        ),
+      return ProfileAvatar(
+        identity: widget.author,
+        loadAvatar: widget.loadAvatar,
+        size: widget.size,
+        onEdit: widget.onEdit,
+        showEditIndicator: false,
+        storyUnseen: active.isEmpty ? null : active.any((entry) => !entry.seen),
+        onStory: active.isEmpty
+            ? null
+            : () async {
+                await _presentStory(
+                  context,
+                  CommunityStoryViewer(
+                    repository: widget.repository,
+                    entries: active,
+                    loadAvatar: widget.loadAvatar,
+                  ),
+                );
+                _reload();
+              },
       );
     },
   );
@@ -133,6 +148,7 @@ class CommunityStories extends StatelessWidget {
     BuildContext context,
     List<CommunityEntry> stories, {
     bool own = false,
+    List<List<CommunityEntry>> following = const [],
   }) async {
     if (own) {
       if (stories.isEmpty) {
@@ -168,6 +184,7 @@ class CommunityStories extends StatelessWidget {
       CommunityStoryViewer(
         repository: repository,
         entries: stories,
+        following: following,
         loadAvatar: loadAvatar,
       ),
     );
@@ -218,7 +235,15 @@ class CommunityStories extends StatelessWidget {
             entry: stories.firstOrNull,
             own: index == 0,
             unseen: stories.any((story) => !story.seen),
-            onTap: () => _open(context, stories, own: index == 0),
+            onTap: () => _open(
+              context,
+              stories,
+              own: index == 0,
+              following: [
+                ...groups.skip(index),
+                if (index > 1) ...groups.take(index - 1),
+              ],
+            ),
           );
         },
       ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../domain/models/marketplace_post.dart';
 import 'marketplace_post_card.dart';
 import 'marketplace_load_more.dart';
@@ -20,8 +22,7 @@ class MarketplaceDetailPosts extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (loading)
-        const LinearProgressIndicator(semanticsLabel: 'Loading place posts'),
+      if (loading) const InlineProgress('Loading place posts…'),
       if (posts.isNotEmpty) ...[
         Text('News & offers', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),

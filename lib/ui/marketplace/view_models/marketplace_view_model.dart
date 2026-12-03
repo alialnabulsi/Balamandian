@@ -137,11 +137,14 @@ class MarketplaceViewModel extends ChangeNotifier {
 
   Future<void> _posts(int generation) async {
     try {
-      final result = await _repository.posts(type: _state.postType);
+      final type = _state.postType;
+      final result = await _repository.posts(type: type);
       if (!_disposed && generation == _feedGeneration) {
         _publish(
           _state.copyWith(
-            posts: result.items,
+            posts: result.items
+                .where((post) => type == null || post.type == type)
+                .toList(),
             postPagination: result.pagination,
             loadingMorePosts: false,
           ),
@@ -229,7 +232,9 @@ class MarketplaceViewModel extends ChangeNotifier {
       _state.copyWith(
         postType: type,
         clearPostType: type == null,
-        posts: [],
+        posts: _state.posts
+            .where((post) => type == null || post.type == type)
+            .toList(),
         resetPostPage: true,
         loadingMorePosts: true,
         clearMessages: true,
@@ -341,7 +346,9 @@ class MarketplaceViewModel extends ChangeNotifier {
           _state.copyWith(
             posts: {
               for (final p in _state.posts) p.id: p,
-              for (final p in result.items) p.id: p,
+              for (final p in result.items)
+                if (_state.postType == null || p.type == _state.postType)
+                  p.id: p,
             }.values.toList(),
             postPagination: result.pagination,
             loadingMorePosts: false,

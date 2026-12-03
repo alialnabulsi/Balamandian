@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../domain/models/profile_models.dart';
 import '../../core/ui/avatars/member_avatar.dart';
+import '../../profile/widgets/profile_badges.dart';
 
 typedef CommunityAvatarLoader = Future<Uint8List> Function(String);
 
@@ -38,11 +39,20 @@ class CommunityAuthor extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    author.displayName,
-                    style: theme.textTheme.titleSmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          author.displayName,
+                          style: theme.textTheme.titleSmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (author.verified) const VerificationMark(size: 15),
+                    ],
                   ),
                   if (subtitle != null || showUsername)
                     Text(

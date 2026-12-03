@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/profile_models.dart';
@@ -12,6 +13,7 @@ import '../../core/ui/navigation/app_screen_header.dart';
 import '../view_models/community_settings_model.dart';
 import 'community_actions.dart';
 import 'community_author.dart';
+import 'problem_report_dialog.dart';
 import '../../messaging/widgets/messaging_scope.dart';
 
 class CommunitySettings extends StatefulWidget {
@@ -71,7 +73,7 @@ class _CommunitySettingsState extends State<CommunitySettings> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/profile/edit'),
                     ),
-                    if (_model.busy) const LinearProgressIndicator(),
+                    if (_model.busy) const InlineProgress('Updating settings…'),
                     if (_model.error != null)
                       ContentState(
                         title: 'Settings could not be updated',
@@ -114,9 +116,10 @@ class _CommunitySettingsState extends State<CommunitySettings> {
                       ),
                       const CommunitySettingsHeading(
                         'Posts and stories',
-                        Icons.auto_awesome_outlined,
+                        Icons.article_outlined,
                       ),
                       ListTile(
+                        leading: const Icon(Icons.amp_stories_outlined),
                         title: const Text('Story audience'),
                         subtitle: Text(
                           data['storyAudience'] == 'followers'
@@ -152,6 +155,7 @@ class _CommunitySettingsState extends State<CommunitySettings> {
                               },
                       ),
                       SwitchListTile(
+                        secondary: const Icon(Icons.amp_stories_outlined),
                         title: const Text('Allow story likes'),
                         value: data['storyLikes'] == true,
                         onChanged: _model.busy
@@ -159,6 +163,7 @@ class _CommunitySettingsState extends State<CommunitySettings> {
                             : (v) => _model.change('storyLikes', v),
                       ),
                       SwitchListTile(
+                        secondary: const Icon(Icons.mode_comment_outlined),
                         title: const Text('Allow comments on posts'),
                         value: data['postComments'] == true,
                         onChanged: _model.busy
@@ -200,6 +205,27 @@ class _CommunitySettingsState extends State<CommunitySettings> {
                         onTap: () => context.push('/messages/privacy'),
                       ),
                     ],
+                    const CommunitySettingsHeading(
+                      'Support',
+                      Icons.help_outline_rounded,
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.bug_report_outlined),
+                      title: const Text('Report a Problem'),
+                      subtitle: const Text('Demo form'),
+                      onTap: () async {
+                        final submitted = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => const ProblemReportDialog(),
+                        );
+                        if (context.mounted && submitted == true) {
+                          communityFeedback(
+                            context,
+                            'Demo form completed. No report was sent.',
+                          );
+                        }
+                      },
+                    ),
                   ],
                 );
               },
@@ -334,7 +360,7 @@ class _CommunityRelationshipsState extends State<CommunityRelationships> {
               if (index == _items.length) {
                 return Column(
                   children: [
-                    if (_loading) const LinearProgressIndicator(),
+                    if (_loading) const InlineProgress('Loading accounts…'),
                     if (_error != null) FormMessage(_error.toString()),
                     if (_error != null || _next != null)
                       TextButton(

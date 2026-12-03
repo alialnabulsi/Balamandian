@@ -283,9 +283,9 @@ List<AiInline> parseAiInline(String text, {bool provisional = false}) {
     var tail = text.substring(offset);
     if (provisional) {
       // Keep the in-progress words visible while hiding unmatched delimiters.
-      tail = tail.replaceAll(
+      tail = tail.replaceAllMapped(
         RegExp(r'(^|\s)(?:\*{1,3}|_{1,3}|`{1,3})(?=\S)'),
-        r'$1',
+        (match) => match[1]!,
       );
     }
     if (tail.isNotEmpty) result.add(AiInline(AiInlineKind.text, tail));

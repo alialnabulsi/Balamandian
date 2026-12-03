@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/messaging.dart';
 import '../../core/ui/feedback/content_state.dart';
 import 'chat_bubble.dart';
@@ -131,7 +132,7 @@ class _MessageSearchState extends State<MessageSearch> {
                       );
                     },
                   ),
-                  if (busy) const LinearProgressIndicator(),
+                  if (busy) const InlineProgress('Searching messages…'),
                   if (error != null)
                     ContentState(
                       title: 'Could not load messages',

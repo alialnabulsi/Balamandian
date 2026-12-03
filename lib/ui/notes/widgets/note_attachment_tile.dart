@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../domain/models/note_models.dart';
 import '../../core/ui/app_surface.dart';
 
@@ -70,10 +72,7 @@ class NoteAttachmentTile extends StatelessWidget {
           ),
         ),
         if (progress != null) ...[
-          LinearProgressIndicator(
-            value: progress,
-            semanticsLabel: 'Attachment upload',
-          ),
+          InlineProgress('Uploading attachment…', value: progress),
           Text(
             '${(progress! * 100).round()}% · awaiting server acknowledgment',
           ),

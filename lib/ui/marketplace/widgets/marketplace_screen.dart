@@ -127,10 +127,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                               ),
                             ),
                           const SizedBox(height: 12),
-                          if (state.refreshing)
-                            const LinearProgressIndicator(
-                              semanticsLabel: 'Refreshing marketplace',
-                            ),
                           if (state.error != null)
                             MarketplaceErrorState(
                               message: state.error!,
@@ -165,6 +161,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                           else ...[
                             for (final place in state.places)
                               Padding(
+                                key: ValueKey(place.id),
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: MarketplacePlaceCard(
                                   place: place,

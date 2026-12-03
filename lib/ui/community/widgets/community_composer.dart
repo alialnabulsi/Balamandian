@@ -527,17 +527,11 @@ class CommunityPublishBar extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: FormMessage(model.error.toString()),
           ),
-        if (model.busy) ...[
-          LinearProgressIndicator(
-            value: model.progress,
-            semanticsLabel: 'Publishing progress',
-          ),
-          const SizedBox(height: 8),
-        ],
         AsyncActionButton(
           label: label,
           running: model.busy,
           runningLabel: 'Publishing…',
+          progress: model.progress > 0 ? model.progress : null,
           onPressed: model.images.isEmpty || model.picking ? null : onPublish,
         ),
       ],

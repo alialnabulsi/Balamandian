@@ -28,7 +28,10 @@ class _StoryReplyComposerState extends State<StoryReplyComposer> {
   Future<void> _send() async {
     final draft = _text.text;
     if (await _model.send(draft) && mounted) {
-      if (draft == _text.text) _text.clear();
+      if (draft == _text.text) {
+        _text.clear();
+      }
+      widget.focus.unfocus();
       communityFeedback(context, 'Reply sent');
     }
   }

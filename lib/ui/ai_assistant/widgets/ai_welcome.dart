@@ -5,6 +5,7 @@ import 'ai_text_direction.dart';
 const aiSuggestedQuestions = [
   'How do I request an official transcript?',
   'Can I renew a book from the library?',
+  'How does a linked list work?',
   'وين فيني شوف الـ Academic Calendar؟',
 ];
 
@@ -37,7 +38,7 @@ class AiWelcome extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Ask about university services, the academic calendar, or campus resources. Answers can include official University of Balamand sources.',
+              'Ask about university life or get help with an academic topic. University answers can include official sources.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.55,

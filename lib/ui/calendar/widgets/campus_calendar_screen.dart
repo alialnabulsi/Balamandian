@@ -4,6 +4,8 @@ import '../../tools/widgets/tool_scoped_dialog.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../data/repositories/calendar_repository.dart';
 import '../../../data/services/external_url_service.dart';
 import '../../../domain/models/calendar_models.dart';
@@ -217,7 +219,10 @@ class _CampusCalendarScreenState extends State<CampusCalendarScreen> {
               MaterialLocalizations.of(context).formatFullDate(model.selected),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            if (model.loading || model.busy) const LinearProgressIndicator(),
+            if (model.loading || model.busy)
+              InlineProgress(
+                model.busy ? 'Updating event…' : 'Loading events…',
+              ),
             if (model.error != null)
               ContentState(
                 title: 'Calendar unavailable',

@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
     private var notesFilesChannel: MethodChannel? = null
     private var voiceChannel: MethodChannel? = null
     private val voiceRouting by lazy { VoiceAudioRouting(this) }
+    private val voiceCues by lazy { VoiceCallCues(this) }
     private var voiceBluetooth: MethodChannel.Result? = null
     private var academicPdf: AcademicPdfChannel? = null
     private var splashView: SplashScreenView? = null
@@ -59,6 +60,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "start" -> { ContextCompat.startForegroundService(this, service); reply.success(null) }
                     "stop" -> {
+                        voiceCues.stop()
                         voiceRouting.release()
                         stopService(service)
                         reply.success(null)
@@ -66,6 +68,12 @@ class MainActivity : FlutterActivity() {
                     "routes" -> reply.success(voiceRouting.routes())
                     "selectedRoute" -> reply.success(voiceRouting.selectedRoute())
                     "selectRoute" -> reply.success(voiceRouting.select(call.argument<String>("id").orEmpty()))
+                    "speaker" -> reply.success(voiceRouting.speaker(call.argument<Boolean>("enabled") == true))
+                    "speakerEnabled" -> reply.success(voiceRouting.speakerEnabled())
+                    "callCues" -> {
+                        voiceCues.update(call.argument<String>("ringing"), call.argument<Boolean>("proximity") == true)
+                        reply.success(null)
+                    }
                     "bluetooth" -> {
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
@@ -172,6 +180,7 @@ class MainActivity : FlutterActivity() {
         voiceBluetooth?.success(false)
         voiceBluetooth = null
         voiceChannel?.setMethodCallHandler(null)
+        voiceCues.stop()
         voiceRouting.release()
         stopService(Intent(this, VoiceAudioService::class.java))
         academicPdf?.close()

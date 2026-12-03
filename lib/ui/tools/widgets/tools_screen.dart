@@ -177,6 +177,14 @@ class _ToolsScreenState extends State<ToolsScreen> {
                             key: ValueKey(tool),
                             label: tool.label,
                             icon: tool.icon,
+                            tone: switch (tool) {
+                              CampusTool.gpa ||
+                              CampusTool.scheduler => ToolTone.primary,
+                              CampusTool.todo ||
+                              CampusTool.notes => ToolTone.secondary,
+                              CampusTool.calendar ||
+                              CampusTool.lostAndFound => ToolTone.tertiary,
+                            },
                             availabilityLabel: _model.availabilityLabel(tool),
                             onPressed:
                                 _model.availability(tool) ==
@@ -217,9 +225,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       ),
                     ),
                     const SizedBox(height: AppTokens.space * 3),
-                    const ToolsSection(
+                    ToolsSection(
                       title: 'Emergency & Campus Contacts',
-                      child: CampusContactsPanel(),
+                      child: CampusContactsPanel(onOpen: _openLink),
                     ),
                   ],
                 ),

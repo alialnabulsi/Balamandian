@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/profile_models.dart';
+import '../../community/widgets/community_stories.dart';
 import '../../core/ui/avatars/profile_avatar.dart';
 import 'profile_identity_summary.dart';
 import 'profile_statistics.dart';
@@ -16,24 +18,36 @@ class ProfileIdentitySection extends StatelessWidget {
     required this.onFollowers,
     required this.onFollowing,
     this.onEdit,
+    this.stories,
   });
   final UserProfile profile;
   final Future<Uint8List> Function(String) loadAvatar;
   final VoidCallback? onFollowers, onFollowing;
   final VoidCallback? onEdit;
+  final CommunityRepository? stories;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       LayoutBuilder(
         builder: (context, box) {
-          final avatar = ProfileAvatar(
-            identity: profile.identity,
-            loadAvatar: loadAvatar,
-            size: box.maxWidth < 320 ? 64 : ProfileTokens.avatarSize,
-            onEdit: profile.isSelf ? onEdit : null,
-            showEditIndicator: false,
-          );
+          final size = box.maxWidth < 320 ? 64.0 : ProfileTokens.avatarSize;
+          final repository = stories;
+          final avatar = repository != null
+              ? CommunityProfileStories(
+                  repository: repository,
+                  author: profile.identity,
+                  loadAvatar: loadAvatar,
+                  size: size,
+                  onEdit: profile.isSelf ? onEdit : null,
+                )
+              : ProfileAvatar(
+                  identity: profile.identity,
+                  loadAvatar: loadAvatar,
+                  size: size,
+                  onEdit: profile.isSelf ? onEdit : null,
+                  showEditIndicator: false,
+                );
           final stats = ProfileStatistics(
             posts: profile.postsCount,
             followers: profile.followersCount,

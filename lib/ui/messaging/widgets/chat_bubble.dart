@@ -44,6 +44,8 @@ class ChatBubble extends StatelessWidget {
     final time = DateFormat.jm().format(message.at);
     final status = !mine
         ? null
+        : message.pending
+        ? 'Sending'
         : message.read
         ? (thread.group ? 'Seen by a member' : 'Read')
         : message.delivered
@@ -190,9 +192,11 @@ class ChatBubble extends StatelessWidget {
                                   Tooltip(
                                     message: status,
                                     child: Icon(
-                                      status == 'Sent'
-                                          ? Icons.check_rounded
-                                          : Icons.done_all_rounded,
+                                      switch (status) {
+                                        'Sending' => Icons.schedule_rounded,
+                                        'Sent' => Icons.check_rounded,
+                                        _ => Icons.done_all_rounded,
+                                      },
                                       size: 15,
                                       semanticLabel: status,
                                       color: message.read

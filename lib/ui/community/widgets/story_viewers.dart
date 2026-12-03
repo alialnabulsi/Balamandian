@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/profile_models.dart';
@@ -81,7 +82,7 @@ class _StoryViewersState extends State<StoryViewers> {
                 style: theme.textTheme.titleLarge,
               ),
             ),
-            if (_busy) const LinearProgressIndicator(),
+            if (_busy) const InlineProgress('Loading story viewers…'),
             if (_failed)
               TextButton(onPressed: _load, child: const Text('Retry viewers')),
             if (count == 0) const ListTile(title: Text('No viewers yet')),

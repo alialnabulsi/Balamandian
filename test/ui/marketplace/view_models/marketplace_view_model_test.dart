@@ -27,6 +27,14 @@ void main() {
       expect(model.state.places, isNotEmpty);
       expect(model.state.categories, isNotEmpty);
       expect(model.state.posts.single.type, 'advertisement');
+      repo.onPosts = (_) async => marketPage(repo.postsData);
+      await model.selectPostType('news');
+      expect(model.state.posts.single.type, 'news');
+      await model.refresh();
+      expect(model.state.postType, 'news');
+      expect(model.state.posts.single.type, 'news');
+      await model.selectPostType(null);
+      expect(model.state.posts, hasLength(2));
     },
   );
 

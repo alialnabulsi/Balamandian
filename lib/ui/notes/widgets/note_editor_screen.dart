@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/notes_repository.dart';
 import '../../../data/services/note_draft_store.dart';
 import '../../../data/services/note_file_service.dart';
@@ -315,9 +316,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                                 onRetry: widget.session.retry,
                               )
                             else if (_model.loading)
-                              const LinearProgressIndicator(
-                                semanticsLabel: 'Loading note',
-                              )
+                              const InlineProgress('Loading note…')
                             else ...[
                               if (_model.error case final error?) ...[
                                 FormMessage(error),

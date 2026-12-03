@@ -236,48 +236,54 @@ void main() {
     },
   );
 
-  testWidgets('Calendar, official services, failures and inert contacts', (
-    tester,
-  ) async {
-    final (_, urls) = await pumpTools(tester);
-    await tester.tap(shortcut('Calendar'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CampusMonthCalendar), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to Tools'));
-    await tester.pumpAndSettle();
-    for (final service in [
-      ('SIS', UniversityLinks.sis),
-      ('Moodle', UniversityLinks.moodle),
-      ('iMail', UniversityLinks.imail),
-    ]) {
-      await tester.ensureVisible(shortcut(service.$1));
-      await tester.tap(shortcut(service.$1));
+  testWidgets(
+    'Calendar, official services, failures and verified contact actions',
+    (tester) async {
+      final (_, urls) = await pumpTools(tester);
+      await tester.tap(shortcut('Calendar'));
       await tester.pumpAndSettle();
-      expect(urls.launched.last, service.$2);
-    }
-    urls.result = false;
-    await tester.tap(shortcut('SIS'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('This link could not be opened. Please try again.'),
-      findsOneWidget,
-    );
-    final launches = urls.launched.length;
-    for (final label in [
-      'Campus Security',
-      'Campus Medical Support',
-      'Student Affairs',
-      'IT Helpdesk',
-    ]) {
-      await tester.ensureVisible(find.text(label));
-      await tester.tap(find.text(label));
+      expect(find.byType(CampusMonthCalendar), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to Tools'));
       await tester.pumpAndSettle();
-    }
-    expect(find.byType(CampusContactItem), findsNWidgets(4));
-    expect(urls.launched.length, launches);
-    expect(urls.launched.any((uri) => uri.scheme == 'tel'), isFalse);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+      for (final service in [
+        ('SIS', UniversityLinks.sis),
+        ('Moodle', UniversityLinks.moodle),
+        ('iMail', UniversityLinks.imail),
+      ]) {
+        await tester.ensureVisible(shortcut(service.$1));
+        await tester.tap(shortcut(service.$1));
+        await tester.pumpAndSettle();
+        expect(urls.launched.last, service.$2);
+      }
+      urls.result = false;
+      await tester.tap(shortcut('SIS'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This link could not be opened. Please try again.'),
+        findsOneWidget,
+      );
+      final launches = urls.launched.length;
+      for (final label in ['Campus Security', 'University Health Center']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(CampusContactItem), findsNWidgets(6));
+      expect(urls.launched.length, launches);
+      urls.result = true;
+      final studentAffairs = find.text('Student Affairs');
+      await tester.ensureVisible(studentAffairs);
+      await tester.tap(studentAffairs);
+      await tester.pumpAndSettle();
+      expect(urls.launched.last, Uri.parse('mailto:osa@balamand.edu.lb'));
+      final switchboard = find.text('University switchboard · Al Koura');
+      await tester.ensureVisible(switchboard);
+      await tester.tap(switchboard);
+      await tester.pumpAndSettle();
+      expect(urls.launched.last, Uri.parse('tel:+9616930250'));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'Logout and next login refresh shortcut availability in the retained hub',

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../domain/models/task_models.dart';
 import '../../core/themes/app_tokens.dart';
 
@@ -37,11 +39,7 @@ class TaskKanbanCard extends StatelessWidget {
                     : null,
               ),
             ),
-            if (pending)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: LinearProgressIndicator(semanticsLabel: 'Saving task'),
-              ),
+            if (pending) const InlineProgress('Saving task…'),
           ],
         ),
       ),

@@ -7,9 +7,9 @@ abstract final class ProfileTokens {
   static const maxWidth = 680.0;
   static const avatarSize = 80.0;
   static const radius = AppTokens.controlRadius;
-  static const nameFontSize = 22.0;
+  static const nameFontSize = 19.0;
   static const verificationSize = 18.0;
-  static const identityGap = 16.0;
+  static const identityGap = 12.0;
   static const biographyGap = 4.0;
   static const actionsGap = 12.0;
   // Protect the scroll viewport, rather than just adding scrollable space.

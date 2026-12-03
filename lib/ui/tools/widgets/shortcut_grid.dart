@@ -27,7 +27,7 @@ class ShortcutGrid extends StatelessWidget {
         textScaler: scaler,
       );
       double labelHeight = 0;
-      final labelWidth = (width - 20).clamp(1.0, width);
+      final labelWidth = (width - 24).clamp(1.0, width);
       for (final child in children) {
         painter.text = TextSpan(text: child.label, style: style);
         painter.layout(maxWidth: labelWidth);

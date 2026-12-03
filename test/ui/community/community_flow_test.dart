@@ -45,6 +45,7 @@ class _Fixture {
   bool offline = false, saved = false, paginate = false, ownStory = false;
   bool multipleStories = false, failComment = false, failStoryReply = false;
   bool newOwnStory = false;
+  bool secondAuthor = false;
   Completer<void>? commentGate;
   int likeRequests = 0, saveRequests = 0, reportRequests = 0;
   final storyLikes = <String>{}, storyViews = <String>{};
@@ -67,6 +68,15 @@ class _Fixture {
         : 'A small campus moment worth keeping.',
     'author': id == _ownStoryId || id == _newOwnStoryId
         ? profileJson()
+        : secondAuthor && id == _secondStoryId
+        ? {
+            ...profileJson(
+              id: '66666666-6666-4666-8666-666666666666',
+              own: false,
+            ),
+            'displayName': 'Nour Salem',
+            'username': 'nour.salem',
+          }
         : profileJson(id: otherId, own: false),
     'createdAt': DateTime.now()
         .subtract(Duration(hours: id == _secondStoryId ? 0 : 1))
@@ -119,6 +129,8 @@ class _Fixture {
         ]);
       case 'entries/$_postId':
         return json(entry());
+      case 'profiles/$otherId/stories':
+        return json(stories ? [entry(story: true)] : []);
       case 'entries/$_storyId':
         return json(entry(story: true));
       case 'entries/$_secondStoryId':
@@ -269,6 +281,7 @@ Future<_Fixture> _app(
   bool paginate = false,
   bool ownStory = false,
   bool multipleStories = false,
+  bool secondAuthor = false,
   bool motion = false,
   bool messaging = false,
   String location = '/',
@@ -290,7 +303,8 @@ Future<_Fixture> _app(
     ..multiplePhotos = multiplePhotos
     ..paginate = paginate
     ..ownStory = ownStory
-    ..multipleStories = multipleStories;
+    ..multipleStories = multipleStories
+    ..secondAuthor = secondAuthor;
   final repo = CommunityRepository(
     CommunityApiService(
       MockClient(fixture.respond),
@@ -763,6 +777,10 @@ void main() {
       await tester.tap(find.byTooltip('Send story reply'));
       await tester.pumpAndSettle();
       expect(find.text('Where on campus is this?'), findsOneWidget);
+      final replyFocus = tester
+          .widget<TextField>(find.byType(TextField))
+          .focusNode!;
+      expect(replyFocus.hasFocus, isTrue);
       fixture.failStoryReply = false;
       await tester.tap(find.byTooltip('Send story reply'));
       await tester.pumpAndSettle();
@@ -774,6 +792,7 @@ void main() {
         'referenceKind': 'story',
       });
       expect(find.text('Reply sent'), findsOneWidget);
+      expect(replyFocus.hasFocus, isFalse);
       await tester.tap(find.byTooltip('Story options'));
       await tester.pumpAndSettle();
       expect(find.text('Report story'), findsOneWidget);
@@ -949,6 +968,79 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'the final story advances to another author and back returns to the first',
+    (tester) async {
+      await _app(tester, multipleStories: true, secondAuthor: true);
+      final semantics = tester.ensureSemantics();
+      await tester.tap(find.bySemanticsLabel('Maya Haddad, unseen'));
+      await tester.pumpAndSettle();
+      final frame = find.byType(CommunityStoryFrame);
+      final bounds = tester.getRect(frame);
+      await tester.tapAt(
+        Offset(bounds.left + bounds.width * .85, bounds.center.dy),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('The next campus story'), findsOneWidget);
+      await tester.tapAt(
+        Offset(bounds.left + bounds.width * .15, bounds.center.dy),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('A quiet afternoon on campus'), findsOneWidget);
+      semantics.dispose();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'the problem report validates input and identifies demo submission',
+    (tester) async {
+      final fixture = await _app(tester, location: '/settings');
+      final report = find.text('Report a Problem');
+      await tester.scrollUntilVisible(report, 350);
+      await tester.tap(report);
+      await tester.pumpAndSettle();
+      final submit = find.text('Submit demo report');
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Describe the problem in at least 10 characters.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byType(TextFormField),
+        'The page closes when I tap Save.',
+      );
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Demo form completed. No report was sent.'),
+        findsOneWidget,
+      );
+      expect(fixture.reportRequests, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('the member avatar opens its accessible story', (tester) async {
+    await _app(tester);
+    final home = tester.element(find.byType(CommunityPostCard).first);
+    unawaited(GoRouter.of(home).push<void>('/members/$otherId'));
+    await tester.pumpAndSettle();
+    final semantics = tester.ensureSemantics();
+    final picture = find.bySemanticsLabel('Maya Haddad profile picture');
+    await tester.ensureVisible(picture);
+    expect(find.text('View story'), findsNothing);
+    await tester.tap(picture);
+    await tester.pumpAndSettle();
+    expect(find.text('A quiet afternoon on campus'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close story'));
+    await tester.pumpAndSettle();
+    expect(picture, findsOneWidget);
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'story owners see a deduplicated viewer count and can confirm deletion',

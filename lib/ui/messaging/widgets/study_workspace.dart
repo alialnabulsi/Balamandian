@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/academic.dart';
 import '../../../domain/models/messaging.dart';
 import '../../community/widgets/community_actions.dart';
@@ -546,10 +547,7 @@ class _StudyItemDetailState extends State<StudyItemDetail> {
                   ),
                 ],
               ),
-              if (loading)
-                const LinearProgressIndicator(
-                  semanticsLabel: 'Fetching document',
-                ),
+              if (loading) const InlineProgress('Fetching document…'),
               if (pdf != null)
                 Image.memory(
                   pdf!,
@@ -614,7 +612,7 @@ class _StudyItemDetailState extends State<StudyItemDetail> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (answers.loading && answers.items.isEmpty)
-                      const LinearProgressIndicator(),
+                      const InlineProgress('Loading answers…'),
                     if (answers.error != null)
                       TextButton(
                         onPressed: answers.load,

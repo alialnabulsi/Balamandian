@@ -35,6 +35,8 @@ class ChatThreadModel extends ChangeNotifier {
   String? referenceId, referenceKind;
   Conversation? conversation;
   List<ChatMessage> messages = const [];
+  ChatMessage? outgoing;
+  bool historyLoaded = false;
   ChatMessage? reply, editing;
   String? next;
   Object? error, sendError;
@@ -55,6 +57,8 @@ class ChatThreadModel extends ChangeNotifier {
     if (current != null && !current.threadAvailable) {
       _generation++;
       messages = const [];
+      outgoing = null;
+      historyLoaded = false;
       conversation = null;
       error = const CommunityFailure(
         'This conversation is unavailable.',
@@ -70,6 +74,7 @@ class ChatThreadModel extends ChangeNotifier {
           _visibility != null && _visibility != current.visibility;
       if (visibilityChanged) {
         messages = const [];
+        outgoing = null;
         next = null;
         unreadBoundary = null;
       }
@@ -103,6 +108,13 @@ class ChatThreadModel extends ChangeNotifier {
       );
       if (!_current(generation)) return;
       conversation = data.thread;
+      historyLoaded = true;
+      final preview = outgoing;
+      if (preview != null &&
+          (!preview.pending ||
+              data.page.items.any((item) => item.id == preview.id))) {
+        outgoing = null;
+      }
       unreadBoundary ??= data.thread.unread > 0
           ? (announcements
                 ? data.thread.announcementReadSeq
@@ -140,6 +152,7 @@ class ChatThreadModel extends ChangeNotifier {
               );
         if (e is CommunityFailure && e.unavailable) {
           messages = const [];
+          outgoing = null;
           conversation = null;
         }
       }
@@ -190,6 +203,8 @@ class ChatThreadModel extends ChangeNotifier {
   Future<void> live() async {
     anchor = null;
     messages = const [];
+    outgoing = null;
+    historyLoaded = false;
     await load();
   }
 
@@ -326,6 +341,21 @@ class ChatThreadModel extends ChangeNotifier {
     busy = true;
     progress = 0;
     sendError = null;
+    final optimistic =
+        editing == null &&
+        anchor == null &&
+        photos.isEmpty &&
+        reply == null &&
+        referenceId == null;
+    if (optimistic && !messages.any((item) => item.id == messageId)) {
+      outgoing = ChatMessage.outgoing(
+        id: messageId,
+        body: text,
+        senderId: session.repository.userId,
+        at: DateTime.now(),
+        announcement: announcements,
+      );
+    }
     _publish();
     try {
       final editTarget = editing;
@@ -344,7 +374,7 @@ class ChatThreadModel extends ChangeNotifier {
             },
           );
         }
-        await session.repository.object(
+        final sent = await session.repository.object(
           'conversations/$id/messages/$messageId',
           method: 'PUT',
           data: {
@@ -356,15 +386,30 @@ class ChatThreadModel extends ChangeNotifier {
             'referenceKind': referenceKind,
           },
         );
+        if (outgoing case final preview? when preview.id == messageId) {
+          outgoing = ChatMessage.outgoing(
+            id: preview.id,
+            body: preview.body,
+            senderId: preview.senderId,
+            at: preview.at,
+            announcement: preview.announcement,
+            seq: int.parse(sent['seq'] as String),
+          );
+        }
       }
       _submittedId = _submittedText = null;
       reply = editing = null;
       photos.clear();
       referenceId = referenceKind = null;
       typing('');
-      await live();
+      if (anchor == null) {
+        await load();
+      } else {
+        await load(at: anchor);
+      }
       return true;
     } catch (e) {
+      if (outgoing?.id == messageId) outgoing = null;
       sendError = e is CommunityFailure
           ? e
           : const CommunityFailure(

@@ -86,12 +86,6 @@ class _MemberListPanelState extends State<MemberListPanel>
               listenable: _model,
               builder: (context, _) => Column(
                 children: [
-                  if ((_model.loading || _model.searching) &&
-                      _model.items.isNotEmpty)
-                    const LinearProgressIndicator(
-                      minHeight: 2,
-                      semanticsLabel: 'Updating members',
-                    ),
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: () => _model.load(refresh: true),

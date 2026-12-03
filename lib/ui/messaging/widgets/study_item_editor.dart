@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/community.dart';
 import '../../community/widgets/community_actions.dart';
 import '../view_models/academic_model.dart';
@@ -240,10 +241,7 @@ class _StudyItemEditorState extends State<StudyItemEditor> {
                     : null,
               ),
             if (progress != null)
-              LinearProgressIndicator(
-                value: progress,
-                semanticsLabel: 'Uploading document',
-              ),
+              InlineProgress('Uploading document…', value: progress),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: busy || picking ? null : save,

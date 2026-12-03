@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/community.dart';
 import '../../core/ui/avatars/member_avatar.dart';
 import '../../core/ui/feedback/content_state.dart';
@@ -55,7 +56,7 @@ class CommunityInboxScreen extends StatelessWidget {
                           if (model.loading && model.items.isEmpty)
                             const ActivitySkeleton()
                           else if (model.loadingMore)
-                            const LinearProgressIndicator(),
+                            const InlineProgress('Loading more activity…'),
                           if (model.error != null)
                             ContentState(
                               title: 'Couldn’t refresh activity',

@@ -125,6 +125,13 @@ class _CommunityFeedState extends State<CommunityFeed> {
                     padding: EdgeInsets.symmetric(horizontal: side),
                     sliver: SliverList.builder(
                       itemCount: _model.items.length,
+                      findChildIndexCallback: (key) {
+                        if (key is! ValueKey<String>) return null;
+                        final index = _model.items.indexWhere(
+                          (post) => post.id == key.value,
+                        );
+                        return index < 0 ? null : index;
+                      },
                       itemBuilder: (context, index) {
                         final post = _model.items[index];
                         return Padding(
@@ -188,7 +195,7 @@ class _CommunityFeedState extends State<CommunityFeed> {
                             ? error.message
                             : 'Try again in a moment.',
                         icon: Icons.cloud_off_outlined,
-                        onRetry: () => _model.refresh(clear: true),
+                        onRetry: _model.refresh,
                       ),
                     ),
                   if (_model.loadingMore)
@@ -340,7 +347,7 @@ class _CommunityProfileGridState extends State<CommunityProfileGrid> {
               onRetry: model.refresh,
               compact: true,
             )
-          else if (model.loading)
+          else if (model.loading && !showGrid)
             const SkeletonGroup(
               label: 'Loading profile posts',
               child: SkeletonImage(aspectRatio: 2.5),

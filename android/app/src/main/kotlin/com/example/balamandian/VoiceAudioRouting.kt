@@ -8,6 +8,9 @@ import android.os.Build
 class VoiceAudioRouting(context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private var hasOverride = false
+    private var beforeSpeaker: Int? = null
+    private var legacySpeaker: Boolean? = null
+    private var requestedSpeaker: Boolean? = null
 
     fun routes(): List<Map<String, String>>? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
@@ -40,11 +43,52 @@ class VoiceAudioRouting(context: Context) {
         val target = audio.availableCommunicationDevices.find { "android:${it.id}" == id }
             ?: return false
         val applied = audio.setCommunicationDevice(target)
-        if (applied) hasOverride = true
+        if (applied) {
+            hasOverride = true
+            requestedSpeaker = target.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        }
         return applied
     }
 
+    @Suppress("DEPRECATION")
+    fun speakerEnabled(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        requestedSpeaker ?: (audio.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+    } else audio.isSpeakerphoneOn
+
+    @Suppress("DEPRECATION")
+    fun speaker(enabled: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            if (legacySpeaker == null) legacySpeaker = audio.isSpeakerphoneOn
+            audio.isSpeakerphoneOn = enabled
+            return audio.isSpeakerphoneOn
+        }
+        if (enabled) {
+            val current = audio.communicationDevice
+            if (current?.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) beforeSpeaker = current?.id
+            val speaker = audio.availableCommunicationDevices
+                .find { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            if (speaker != null) select("android:${speaker.id}")
+        } else {
+            val previous = beforeSpeaker
+            beforeSpeaker = null
+            audio.clearCommunicationDevice()
+            hasOverride = false
+            requestedSpeaker = false
+            val devices = audio.availableCommunicationDevices
+            val fallback = devices.find { it.id == previous }
+                ?: devices.find { kind(it.type) in setOf("bluetooth", "wired-headset") }
+                ?: devices.find { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+            if (fallback != null) select("android:${fallback.id}")
+        }
+        return speakerEnabled()
+    }
+
+    @Suppress("DEPRECATION")
     fun release() {
+        beforeSpeaker = null
+        requestedSpeaker = null
+        legacySpeaker?.let { audio.isSpeakerphoneOn = it }
+        legacySpeaker = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasOverride) {
             audio.clearCommunicationDevice()
             hasOverride = false

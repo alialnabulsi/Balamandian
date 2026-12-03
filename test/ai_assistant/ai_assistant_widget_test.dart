@@ -450,7 +450,7 @@ void main() {
       expect(find.text('Check saved answer'), findsOneWidget);
       expect(
         find.text('Provisional response', findRichText: true),
-        findsNothing,
+        findsOneWidget,
       );
       expect(ui.repo.requests, hasLength(1));
       await screenshot(tester, ui.boundary, '08-interrupted');

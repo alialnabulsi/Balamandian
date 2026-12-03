@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/services/external_url_service.dart';
 import '../../../domain/models/ai_conversation.dart';
 import '../../../routing/guide_ai_links.dart';
@@ -343,10 +344,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   ),
                 ),
               if (model.creating)
-                const LinearProgressIndicator(
-                  semanticsLabel: 'Starting conversation',
-                  minHeight: 2,
-                ),
+                const InlineProgress('Starting conversation…'),
               SafeArea(
                 top: false,
                 child: AiComposer(

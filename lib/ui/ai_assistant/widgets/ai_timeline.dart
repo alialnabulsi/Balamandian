@@ -5,6 +5,7 @@ import '../../../domain/models/ai_conversation.dart';
 import '../view_models/ai_assistant_view_model.dart';
 import 'ai_header.dart';
 import 'ai_message.dart';
+import 'ai_markdown.dart';
 
 class AiTimeline extends StatefulWidget {
   const AiTimeline({
@@ -223,6 +224,12 @@ class _AiTimelineState extends State<AiTimeline> {
       question: turn.question,
       answer: run != null
           ? _pending(run)
+          : previous?.body != null && previous?.status != AiStatus.completed
+          ? _UnavailableAnswer(
+              cancelled: previous?.status == AiStatus.cancelled,
+              partial: previous?.body,
+              onRegenerate: canRegenerate ? model.regenerate : null,
+            )
           : answer != null
           ? AiAnswer(
               answer: answer,
@@ -259,16 +266,28 @@ class _TurnLayout extends StatelessWidget {
 }
 
 class _UnavailableAnswer extends StatelessWidget {
-  const _UnavailableAnswer({required this.cancelled, this.onRegenerate});
+  const _UnavailableAnswer({
+    required this.cancelled,
+    this.partial,
+    this.onRegenerate,
+  });
 
   final bool cancelled;
+  final String? partial;
   final VoidCallback? onRegenerate;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(cancelled ? 'Generation stopped.' : 'No answer was saved.'),
+      if (partial case final text?) AiMarkdown(body: text, provisional: true),
+      Text(
+        partial != null
+            ? 'Incomplete answer'
+            : cancelled
+            ? 'Generation stopped.'
+            : 'No answer was saved.',
+      ),
       if (onRegenerate != null)
         TextButton.icon(
           onPressed: onRegenerate,

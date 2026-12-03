@@ -14,7 +14,6 @@ import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/profile_models.dart';
 import '../../community/widgets/community_actions.dart';
 import '../../community/widgets/community_feed.dart';
-import '../../community/widgets/community_stories.dart';
 import '../../core/themes/app_tokens.dart';
 import '../../core/ui/backgrounds/app_branded_background.dart';
 import '../../core/ui/form_message.dart';
@@ -265,11 +264,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onRetry: () => _model.load(refresh: true),
                           )
                         else ...[
-                          if (_model.loading)
-                            const LinearProgressIndicator(
-                              semanticsLabel: 'Refreshing profile',
-                              minHeight: 2,
-                            ),
                           TweenAnimationBuilder<double>(
                             key: ValueKey(profile.identity.id),
                             tween: Tween(begin: 0, end: 1),
@@ -280,6 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               children: [
                                 ProfileIdentitySection(
                                   profile: profile,
+                                  stories: locked ? null : community,
                                   loadAvatar: _model.avatar,
                                   onEdit: () => context.push('/profile/edit'),
                                   onFollowers: locked
@@ -293,15 +288,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           '/members/${profile.identity.id}/following',
                                         ),
                                 ),
-                                if (community != null &&
-                                    !profile.isSelf &&
-                                    !locked)
-                                  CommunityProfileStories(
-                                    key: ValueKey(profile.identity.id),
-                                    repository: community,
-                                    author: profile.identity,
-                                    loadAvatar: _model.avatar,
-                                  ),
                                 const SizedBox(
                                   height: ProfileTokens.actionsGap,
                                 ),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
@@ -381,7 +382,10 @@ class _MessagingRecipientState extends State<MessagingRecipient> {
                       ),
                     ),
                   if (busy || loadingRecent)
-                    LinearProgressIndicator(value: progress),
+                    InlineProgress(
+                      busy ? 'Sharing?' : 'Loading conversations…',
+                      value: progress,
+                    ),
                   if (widget.meetup) ...[
                     const RecipientSection(title: 'Choose a mutual friend'),
                     if (!loadingRecent && _meetingFriends.isEmpty)

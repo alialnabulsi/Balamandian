@@ -148,20 +148,24 @@ void main() {
     );
   });
 
-  test('terminal error carries persisted cancellation and discards provisional body', () async {
+  test('terminal error carries a saved incomplete body and status', () async {
     final events = await parseAiEvents(
       pieces(
         frame('start', ids) +
             frame('error', {
               'generationId': 'generation',
-              'status': 'cancelled',
-              'code': 'AI_CANCELLED',
+              'status': 'failed',
+              'code': 'AI_PROVIDER_INCOMPLETE',
+              'body': 'A linked list starts with a head reference.',
               'message': 'ignored',
             }),
       ),
     ).toList();
-    expect((events.last as AiTerminal).result.status, AiStatus.cancelled);
-    expect((events.last as AiTerminal).result.body, isNull);
+    expect((events.last as AiTerminal).result.status, AiStatus.failed);
+    expect(
+      (events.last as AiTerminal).result.body,
+      'A linked list starts with a head reference.',
+    );
   });
 
   test('API uses bearer POST, opaque cursors, replay, and a safe rate-limit message', () async {

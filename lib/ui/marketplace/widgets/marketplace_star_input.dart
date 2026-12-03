@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 class MarketplaceStarInput extends StatelessWidget {
   const MarketplaceStarInput({
     super.key,
@@ -54,8 +56,7 @@ class MarketplaceStarInput extends StatelessWidget {
             ),
         ],
       ),
-      if (pending)
-        const LinearProgressIndicator(semanticsLabel: 'Saving your rating'),
+      if (pending) const InlineProgress('Saving your rating…'),
     ],
   );
 }

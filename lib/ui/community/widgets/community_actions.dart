@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../core/themes/app_tokens.dart';
@@ -382,7 +383,9 @@ class _CommunityMuteSheetState extends State<CommunityMuteSheet> {
               child: const Text('Retry loading controls'),
             );
           }
-          if (!snapshot.hasData) return const LinearProgressIndicator();
+          if (!snapshot.hasData) {
+            return const InlineProgress('Loading mute preferences…');
+          }
           final posts = _posts ?? snapshot.data!['mutePosts'] == true,
               stories = _stories ?? snapshot.data!['muteStories'] == true;
           return Column(

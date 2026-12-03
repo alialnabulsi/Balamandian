@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/academic.dart';
 import '../../community/widgets/community_actions.dart';
 import '../../core/ui/feedback/content_state.dart';
@@ -181,9 +182,9 @@ class _StudyRoomEditorState extends State<StudyRoomEditor> {
                         ),
                       ),
                       if (progress != null)
-                        LinearProgressIndicator(
+                        InlineProgress(
+                          'Uploading room photo…',
                           value: progress,
-                          semanticsLabel: 'Uploading room photo',
                         ),
                       const SizedBox(height: 14),
                       FilledButton(

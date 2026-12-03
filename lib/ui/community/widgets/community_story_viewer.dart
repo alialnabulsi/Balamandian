@@ -21,11 +21,13 @@ class CommunityStoryViewer extends StatefulWidget {
     required this.repository,
     required this.entries,
     required this.loadAvatar,
+    this.following = const [],
   }) : assert(entries.length > 0);
 
   final CommunityRepository repository;
   final List<CommunityEntry> entries;
   final CommunityAvatarLoader loadAvatar;
+  final List<List<CommunityEntry>> following;
 
   @override
   State<CommunityStoryViewer> createState() => _CommunityStoryViewerState();
@@ -38,10 +40,16 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
         ..addStatusListener((status) {
           if (status == AnimationStatus.completed) _step(1);
         });
-  late final _stories = widget.entries.reversed.toList(growable: false);
-  late int _index = _stories
+  late final _stories = [
+    ...widget.entries.reversed,
+    for (final author in widget.following)
+      ...author.reversed.where((story) => !story.seen),
+  ];
+  late int _index = widget.entries.reversed
+      .toList()
       .indexWhere((item) => !item.seen)
-      .clamp(0, _stories.length - 1);
+      .clamp(0, widget.entries.length - 1);
+  final _unavailable = <String>{};
   late Future<CommunityEntry> _request;
   late final AppLifecycleListener _lifecycle;
   final _replyFocus = FocusNode();
@@ -51,6 +59,7 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
   int _generation = 0;
   bool _ready = false, _holding = false, _modal = false;
   bool _inactive = false, _reduced = false;
+  bool _closing = false;
 
   @override
   void initState() {
@@ -86,16 +95,35 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
     if (!retainProgress) _progress.reset();
     _ready = _holding = false;
     _current = null;
-    _request = widget.repository.entry(_stories[_index].id).then((story) {
-      if (mounted && generation == _generation) {
-        _current = story;
-        _expiry = Timer(
-          story.expiresAt?.difference(DateTime.now()) ?? Duration.zero,
-          _expire,
+    final id = _stories[_index].id;
+    _request = widget.repository
+        .entry(id)
+        .then(
+          (story) {
+            if (mounted && generation == _generation) {
+              _current = story;
+              _expiry = Timer(
+                story.expiresAt?.difference(DateTime.now()) ?? Duration.zero,
+                _expire,
+              );
+            }
+            return story;
+          },
+          onError: (Object error, StackTrace stack) {
+            if (mounted &&
+                generation == _generation &&
+                error is CommunityFailure &&
+                error.unavailable) {
+              _unavailable.add(id);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && generation == _generation) {
+                  _step(1, expired: true);
+                }
+              });
+            }
+            Error.throwWithStackTrace(error, stack);
+          },
         );
-      }
-      return story;
-    });
   }
 
   void _refresh({bool retainProgress = false}) {
@@ -125,6 +153,8 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
   }
 
   void _close() {
+    if (_closing) return;
+    _closing = true;
     _progress.stop();
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
@@ -135,12 +165,18 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
   }
 
   void _step(int delta, {bool expired = false}) {
-    if (!mounted || _modal || _inactive) return;
+    if (!mounted || _modal || _inactive || _closing) return;
     if (_replyFocus.hasFocus) {
       _replyFocus.unfocus();
       if (!expired) return;
     }
-    final next = _index + delta;
+    var next = _index + delta;
+    while (next >= 0 &&
+        next < _stories.length &&
+        (_unavailable.contains(_stories[next].id) ||
+            !_stillAvailable(_stories[next]))) {
+      next += delta;
+    }
     if (next < 0) {
       _progress.reset();
       _syncPlayback();
@@ -174,10 +210,11 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
       await present();
     } finally {
       _modal = false;
-      if (mounted && ModalRoute.isCurrentOf(context) != false) {
-        if (_current != null && !_stillAvailable(_current)) {
+      if (mounted) {
+        if (_unavailable.contains(_stories[_index].id) ||
+            (_current != null && !_stillAvailable(_current))) {
           _expire();
-        } else {
+        } else if (ModalRoute.isCurrentOf(context) != false) {
           _syncPlayback();
         }
       }
@@ -298,6 +335,10 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
       body: FutureBuilder<CommunityEntry>(
         future: _request,
         builder: (context, snapshot) {
+          final author = _stories[_index].author.id;
+          final authorStories = _stories
+              .where((story) => story.author.id == author)
+              .toList();
           final story =
               snapshot.connectionState == ConnectionState.done &&
                   _stillAvailable(_current)
@@ -352,8 +393,10 @@ class _CommunityStoryViewerState extends State<CommunityStoryViewer>
                 alignment: Alignment.topCenter,
                 child: StoryViewerHeader(
                   progress: _progress,
-                  index: _index,
-                  total: _stories.length,
+                  index: authorStories.indexWhere(
+                    (story) => story.id == _stories[_index].id,
+                  ),
+                  total: authorStories.length,
                   story: story,
                   loadAvatar: widget.loadAvatar,
                   onOptions: story == null ? null : () => _options(story),

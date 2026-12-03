@@ -542,21 +542,24 @@ void main() {
       await tester.tap(find.text('Meet at the library after class.'));
       await tester.pumpAndSettle();
       expect(find.byType(ChatThreadScreen), findsOneWidget);
-      await tester.enterText(
-        find.byType(TextField).last,
-        'I’ll bring my camera.',
-      );
+      final composer = find.byType(TextField).last;
+      await tester.enterText(composer, 'I’ll bring my camera.');
+      final focus = tester.widget<TextField>(composer).focusNode!;
       await tester.pump();
       await tester.tap(find.byTooltip('Send message'));
       await tester.pumpAndSettle();
       expect(find.text('I’ll bring my camera.'), findsOneWidget);
       expect(fixture.sends, hasLength(1));
+      expect(focus.hasFocus, isTrue);
       fixture.failSend = false;
       await tester.tap(find.byTooltip('Retry send'));
       await tester.pumpAndSettle();
       expect(fixture.sends, hasLength(2));
       expect(fixture.sends.first, fixture.sends.last);
       expect(find.text('I’ll bring my camera.'), findsOneWidget);
+      expect(find.text('Meet at the library after class.'), findsOneWidget);
+      expect(tester.widget<TextField>(composer).focusNode, same(focus));
+      expect(focus.hasFocus, isTrue);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },

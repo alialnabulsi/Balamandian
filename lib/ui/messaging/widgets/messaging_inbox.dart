@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/academic.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
@@ -310,7 +311,9 @@ class MessagingInboxFooter extends StatelessWidget {
         ],
       );
     }
-    if (model.loadingMore) return const LinearProgressIndicator();
+    if (model.loadingMore) {
+      return const InlineProgress('Loading more conversations…');
+    }
     if (model.next == null) return const SizedBox.shrink();
     return Center(
       child: TextButton(

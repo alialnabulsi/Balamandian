@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/messaging.dart';
 import '../../community/widgets/community_actions.dart';
 import '../../core/ui/feedback/content_state.dart';
+import '../../core/ui/navigation/app_motion.dart';
 import '../view_models/chat_thread_model.dart';
 import 'chat_bubble.dart';
 import 'chat_composer.dart';
@@ -98,10 +100,25 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
 
   Future<void> _send() async {
     final wasEditing = model.editing != null;
-    if (await model.send(text.text) && mounted) {
-      text.text = wasEditing ? (_draftBeforeEditing ?? '') : '';
+    final draft = text.text;
+    if (await model.send(draft) && mounted) {
+      if (draft == text.text) {
+        text.text = wasEditing ? (_draftBeforeEditing ?? '') : '';
+      }
       _draftBeforeEditing = null;
-      if (scroll.hasClients) scroll.jumpTo(0);
+      if (!wasEditing &&
+          model.anchor == null &&
+          scroll.hasClients &&
+          scroll.offset < 90 &&
+          !reduceAppMotion(context)) {
+        unawaited(
+          scroll.animateTo(
+            0,
+            duration: const Duration(milliseconds: 130),
+            curve: Curves.easeOut,
+          ),
+        );
+      }
     }
   }
 
@@ -546,10 +563,13 @@ class ChatMessagesList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = model.messages;
+    final outgoing = model.outgoing;
+    final items = [?outgoing, ...model.messages];
     final user = model.session.repository.userId;
     if (items.isEmpty) {
-      if (model.loading) return const MessagingSkeleton();
+      if (model.loading && !model.historyLoaded) {
+        return const MessagingSkeleton();
+      }
       final (heading, detail, icon) = model.announcements
           ? (
               'No announcements yet',
@@ -579,9 +599,16 @@ class ChatMessagesList extends StatelessWidget {
       controller: scroll,
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
       itemCount: items.length + 1,
+      findChildIndexCallback: (key) {
+        if (key is! ValueKey<String>) return null;
+        final index = items.indexWhere((item) => item.id == key.value);
+        return index < 0 ? null : index;
+      },
       itemBuilder: (context, i) {
         if (i == items.length) {
-          if (model.loadingMore) return const LinearProgressIndicator();
+          if (model.loadingMore) {
+            return const InlineProgress('Loading older messages…');
+          }
           if (model.error != null) {
             return ContentState(
               title: 'Could not refresh messages',
@@ -603,30 +630,40 @@ class ChatMessagesList extends StatelessWidget {
             earlier = i + 1 < items.length ? items[i + 1] : null,
             later = i > 0 ? items[i - 1] : null;
         final boundary = model.unreadBoundary;
-        return Column(
+        return TweenAnimationBuilder<double>(
           key: ValueKey(value.id),
-          children: [
-            if (earlier == null || !DateUtils.isSameDay(value.at, earlier.at))
-              ChatDivider(
-                label: DateUtils.isSameDay(value.at, DateTime.now())
-                    ? 'Today'
-                    : DateFormat.MMMEd().format(value.at),
+          tween: Tween(begin: value.pending ? .35 : 1, end: 1),
+          duration: reduceAppMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
+          builder: (_, opacity, child) =>
+              Opacity(opacity: opacity, child: child),
+          child: Column(
+            children: [
+              if (earlier == null || !DateUtils.isSameDay(value.at, earlier.at))
+                ChatDivider(
+                  label: DateUtils.isSameDay(value.at, DateTime.now())
+                      ? 'Today'
+                      : DateFormat.MMMEd().format(value.at),
+                ),
+              if (boundary != null &&
+                  value.seq > boundary &&
+                  (earlier == null || earlier.seq <= boundary))
+                const ChatDivider(label: 'Unread messages', highlight: true),
+              ChatBubble(
+                message: value,
+                thread: thread,
+                mine: value.senderId == user,
+                start: !_near(earlier, value),
+                end: !_near(later, value),
+                onOptions: () {
+                  if (outgoing?.id != value.id) onOptions(value);
+                },
+                onReply: onJump,
+                onReaction: (emoji) => onReaction(value, emoji),
               ),
-            if (boundary != null &&
-                value.seq > boundary &&
-                (earlier == null || earlier.seq <= boundary))
-              const ChatDivider(label: 'Unread messages', highlight: true),
-            ChatBubble(
-              message: value,
-              thread: thread,
-              mine: value.senderId == user,
-              start: !_near(earlier, value),
-              end: !_near(later, value),
-              onOptions: () => onOptions(value),
-              onReply: onJump,
-              onReaction: (emoji) => onReaction(value, emoji),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

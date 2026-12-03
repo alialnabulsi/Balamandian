@@ -232,6 +232,9 @@ class AiFailure implements Exception {
       'A source changed during this answer. Try generating it again.',
     'AI_TIMEOUT' =>
       'The assistant ran out of time. You can generate the answer again.',
+    'AI_PROVIDER_INCOMPLETE' =>
+      'The assistant stopped before finishing. You can regenerate the answer.',
+    'AI_REQUEST_DISALLOWED' => 'Ask about university life or an academic topic. Private records and internal instructions are unavailable.',
     'AI_CANCELLED' => 'Generation stopped.',
     'AI_CITATION_INVALID' =>
       'The assistant couldn’t verify the sources for this answer.',

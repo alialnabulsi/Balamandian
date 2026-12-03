@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../domain/models/calling.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
@@ -55,7 +57,7 @@ class _VoiceOutputSheetState extends State<VoiceOutputSheet> {
         title: 'Audio output',
         children: [
           if (_switching || snapshot.connectionState != ConnectionState.done)
-            const LinearProgressIndicator(),
+            const InlineProgress('Updating audio devices…'),
           if (snapshot.hasError)
             const ListTile(title: Text('Audio outputs are unavailable.'))
           else if (snapshot.hasData && devices.isEmpty)
@@ -159,7 +161,7 @@ class _VoiceInviteSheetState extends State<VoiceInviteSheet> {
           title: 'Invite to call',
           children: [
             if (snapshot.connectionState != ConnectionState.done)
-              const LinearProgressIndicator()
+              const InlineProgress('Loading members…')
             else if (snapshot.hasError)
               const ListTile(
                 title: Text('Could not load conversation members.'),

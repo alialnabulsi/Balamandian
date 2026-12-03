@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/profile_repository.dart';
 import '../../../data/repositories/task_repository.dart';
@@ -155,10 +156,8 @@ class _TaskPlannerScreenState extends State<TaskPlannerScreen> {
                           ),
                         ),
                       ],
-                      if (_model.loading)
-                        const LinearProgressIndicator(
-                          semanticsLabel: 'Loading tasks',
-                        ),
+                      if (_model.loading && _model.tasks.isEmpty)
+                        const InlineProgress('Loading tasks…'),
                       if (_model.busy)
                         Semantics(
                           liveRegion: true,

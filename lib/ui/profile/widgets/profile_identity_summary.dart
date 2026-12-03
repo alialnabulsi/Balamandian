@@ -10,14 +10,17 @@ class ProfileIdentitySummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
     crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 2,
     children: [
       Padding(
         padding: const EdgeInsetsDirectional.only(end: 4),
         child: Text(
           identity.displayName,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
             fontSize: ProfileTokens.nameFontSize,
-            height: 28 / 22,
+            height: 1.2,
             fontWeight: FontWeight.w700,
             letterSpacing: -.5,
           ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show Bidi, DateFormat;
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../domain/models/community.dart';
 import '../../../domain/models/messaging.dart';
 import '../../community/widgets/community_actions.dart';
@@ -507,8 +508,20 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                                 ),
                               if (calls.prepared)
                                 VoiceControl(
-                                  label: 'Audio output',
-                                  icon: Icons.volume_up_outlined,
+                                  label: 'Speaker',
+                                  icon: calls.speaker
+                                      ? Icons.volume_up_rounded
+                                      : Icons.volume_up_outlined,
+                                  selected: calls.speaker,
+                                  onTap: () => communityCommand(
+                                    context,
+                                    calls.toggleSpeaker,
+                                  ),
+                                ),
+                              if (calls.prepared)
+                                VoiceControl(
+                                  label: 'Audio devices',
+                                  icon: Icons.headphones_outlined,
                                   onTap: _chooseOutputs,
                                 ),
                               if (call!.kind != 'direct')
@@ -650,7 +663,7 @@ class _VoiceHistoryState extends State<VoiceHistory> {
           'Voice call history',
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        if (busy) const LinearProgressIndicator(),
+        if (busy) const InlineProgress('Loading call history…'),
         if (error != null) Text(error!),
         if (items.isEmpty && !busy && error == null)
           const Padding(

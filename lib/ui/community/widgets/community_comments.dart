@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
 import '../../../data/repositories/community_repository.dart';
 import '../../../domain/models/community.dart';
 import '../../core/ui/form_message.dart';
@@ -246,8 +247,7 @@ class CommunityDiscussionBody extends StatelessWidget {
     return Column(
       children: [
         if (!showPost) header,
-        if (!showPost && busy)
-          const LinearProgressIndicator(semanticsLabel: 'Loading comments'),
+        if (!showPost && busy) const InlineProgress('Loading comments…'),
         Expanded(
           child: CustomScrollView(
             controller: scroll,
@@ -256,9 +256,7 @@ class CommunityDiscussionBody extends StatelessWidget {
               if (showPost) SliverToBoxAdapter(child: header),
               if (showPost && busy)
                 const SliverToBoxAdapter(
-                  child: LinearProgressIndicator(
-                    semanticsLabel: 'Loading comments',
-                  ),
+                  child: InlineProgress('Loading comments…'),
                 ),
               if (model.parent case final parent?)
                 SliverPadding(

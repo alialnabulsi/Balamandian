@@ -19,7 +19,12 @@ enum ShellDestination {
     branchIndex: 3,
   ),
   guide('/guide', 'Guide', Icons.menu_book_outlined, Icons.menu_book_rounded),
-  ai('/ai', 'AI', Icons.auto_awesome_outlined, Icons.auto_awesome_rounded),
+  ai(
+    '/ai',
+    'AI',
+    Icons.chat_bubble_outline_rounded,
+    Icons.chat_bubble_outline_rounded,
+  ),
   tools('/tools', 'Tools', Icons.grid_view_outlined, Icons.grid_view_rounded),
   settings(
     '/settings',

@@ -54,7 +54,12 @@ class InstitutionalBadge extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: role == 'verified' ? 'Verified' : label(role),
     color: Theme.of(context).colorScheme.primary,
-    iconSize: 20,
+    iconSize: 17,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 34, height: 44),
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
     icon: Icon(icon(role)),
     onPressed: () => showModalBottomSheet<void>(
       context: context,

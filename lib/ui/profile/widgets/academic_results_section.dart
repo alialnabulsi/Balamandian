@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../data/repositories/academic_repository.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/profile_repository.dart';
@@ -46,9 +48,7 @@ class _AcademicResultsSectionState extends State<AcademicResultsSection> {
         icon: Icons.school_outlined,
         children: [
           if (_model.loading)
-            const LinearProgressIndicator(
-              semanticsLabel: 'Reading saved academic profile',
-            )
+            const InlineProgress('Reading saved academic profile…')
           else if (_model.error case final error?) ...[
             Text(error),
             TextButton(

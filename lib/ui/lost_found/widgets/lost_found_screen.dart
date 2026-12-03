@@ -4,6 +4,8 @@ import '../../tools/widgets/tool_scoped_dialog.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../core/ui/loading/inline_progress.dart';
+
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/profile_repository.dart';
 import '../../../data/repositories/lost_found_repository.dart';
@@ -147,7 +149,8 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
               if (session.access != ToolAccess.eligible)
                 ToolAccessPanel(session: session, title: 'Lost & Found')
               else if (mine) ...[
-                if (model.loading) const LinearProgressIndicator(),
+                if (model.loading)
+                  const InlineProgress('Loading your reports…'),
                 if (model.error != null)
                   ContentState(
                     title: 'Reports unavailable',
